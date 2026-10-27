@@ -1,0 +1,4115 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rastreador de Iniciativa y Combate TTRPG - Panel del Director de Juego</title>
+  <meta name="description" content="Dashboard interactivo para Directores de Juego (GM) de TTRPG con dados polihédricos 3D auténticos, turnos, iniciativa, efectos temporales y puntos de vida." />
+  <link rel="preload" as="image" href="./assets/epic-battle01.jpg">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐉</text></svg>">
+  
+  <!-- Google Fonts: Cinzel Decorative, Cinzel, Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+            cinzel: ['Cinzel', 'serif'],
+            decorative: ['Cinzel Decorative', 'Cinzel', 'serif'],
+          },
+          colors: {
+            slate: {
+              850: '#151f32',
+              900: '#0f172a',
+              950: '#020617',
+            }
+          },
+          boxShadow: {
+            'glow-emerald': '0 0 35px 2px rgba(16, 185, 129, 0.5)',
+            'glow-rose': '0 0 35px 2px rgba(244, 63, 94, 0.55)',
+            'glow-amber': '0 0 40px 4px rgba(245, 158, 11, 0.6)',
+            'glow-indigo': '0 0 35px 2px rgba(99, 102, 241, 0.45)',
+          }
+        }
+      }
+    }
+  </script>
+  
+  <!-- React 18 & ReactDOM -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel Standalone -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Three.js 3D Engine for Polyhedral Dice Physics -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    body {
+      background-color: #020617;
+      color: #f1f5f9;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090d16;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+    .custom-ring-glow {
+      box-shadow: 0 0 0 2px #10b981, 0 0 20px 2px rgba(16, 185, 129, 0.3);
+    }
+
+    @keyframes realisticDiceTumble {
+      0% {
+        transform: perspective(900px) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.85);
+        filter: drop-shadow(0 15px 20px rgba(0,0,0,0.8));
+      }
+      25% {
+        transform: perspective(900px) rotateX(360deg) rotateY(210deg) rotateZ(90deg) scale(1.22);
+        filter: drop-shadow(0 30px 40px rgba(99,102,241,0.55));
+      }
+      50% {
+        transform: perspective(900px) rotateX(720deg) rotateY(480deg) rotateZ(220deg) scale(1.3);
+        filter: drop-shadow(0 35px 50px rgba(129,140,248,0.6));
+      }
+      75% {
+        transform: perspective(900px) rotateX(1080deg) rotateY(750deg) rotateZ(310deg) scale(1.15);
+        filter: drop-shadow(0 25px 35px rgba(99,102,241,0.45));
+      }
+      90% {
+        transform: perspective(900px) rotateX(1420deg) rotateY(1060deg) rotateZ(350deg) scale(0.96);
+      }
+      100% {
+        transform: perspective(900px) rotateX(1440deg) rotateY(1080deg) rotateZ(360deg) scale(1);
+        filter: drop-shadow(0 15px 25px rgba(0,0,0,0.6));
+      }
+    }
+    .animate-realistic-tumble {
+      animation: realisticDiceTumble 1.2s cubic-bezier(0.19, 0.94, 0.33, 1.15) forwards;
+    }
+
+    @keyframes shockwaveRing {
+      0% { transform: scale(0.5); opacity: 0.9; }
+      100% { transform: scale(2.2); opacity: 0; }
+    }
+    .animate-shockwave {
+      animation: shockwaveRing 0.75s ease-out forwards;
+    }
+
+    @keyframes sparkBurst {
+      0% { transform: translate(0, 0) scale(1); opacity: 1; }
+      100% { transform: translate(var(--dx), var(--dy)) scale(0); opacity: 0; }
+    }
+    .animate-spark {
+      animation: sparkBurst 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    }
+
+    /* Animaciones para la pantalla de Login y el Monstruo Épico */
+    @keyframes dragonHover {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-7px) scale(1.02); }
+    }
+    .animate-dragon-hover {
+      animation: dragonHover 4s ease-in-out infinite;
+    }
+
+    @keyframes flameFlicker {
+      0%, 100% { opacity: 0.75; transform: scaleY(1); }
+      50% { opacity: 1; transform: scaleY(1.18) scaleX(1.06); }
+    }
+    .animate-flame-flicker {
+      animation: flameFlicker 1.8s ease-in-out infinite;
+      transform-origin: top center;
+    }
+
+    @keyframes emberDrift {
+      0% {
+        transform: translateY(0) translateX(0) scale(0.6);
+        opacity: 0;
+      }
+      20% {
+        opacity: 0.9;
+      }
+      80% {
+        opacity: 0.75;
+      }
+      100% {
+        transform: translateY(-220px) translateX(var(--drift-x, 25px)) scale(1.1);
+        opacity: 0;
+      }
+    }
+    .animate-ember {
+      animation: emberDrift var(--ember-dur, 3.5s) ease-out infinite;
+    }
+
+    @keyframes introFadeIn {
+      from { opacity: 0; transform: scale(0.97); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .animate-intro-in {
+      animation: introFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .epic-static-bg {
+      background-image: url('./assets/epic-battle01.jpg');
+      background-size: cover;
+      background-position: center;
+    }
+
+    .epic-loading-bg {
+      background-image: url('./assets/epic-battle01.jpg');
+      background-size: cover;
+      background-position: center;
+      opacity: 1;
+      will-change: transform;
+      transform: translateZ(0);
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+      animation: zoomInApproach 4.5s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+    }
+
+    @keyframes zoomInApproach {
+      0% {
+        transform: scale(1.15);
+        opacity: 1;
+      }
+      100% {
+        transform: scale(1.05);
+        opacity: 1;
+      }
+    }
+    .animate-zoom-approach {
+      opacity: 1;
+      animation: zoomInApproach 4.5s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      perspective: 1000px;
+      will-change: transform;
+    }
+
+    @keyframes magicParticle {
+      0% { transform: rotate(var(--angle)) translateX(40px) scale(0.4); opacity: 0; }
+      30% { opacity: 1; }
+      100% { transform: rotate(calc(var(--angle) + 120deg)) translateX(78px) scale(1); opacity: 0; }
+    }
+    .animate-magic-particle {
+      animation: magicParticle 3s ease-out infinite;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes fadeOut {
+      from { opacity: 1; }
+      to { opacity: 0; }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+    .animate-fade-out {
+      animation: fadeOut 0.25s ease-out forwards;
+    }
+    .modal-backdrop-idle {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      visibility: hidden !important;
+    }
+
+    /* El Grimorio Errante - Mystic D20 Loader & Arcane Pulse */
+    @keyframes d20MysticPulse {
+      0%, 100% {
+        transform: translateY(0) scale(1) rotate(0deg);
+        filter: drop-shadow(0 0 20px rgba(212, 175, 55, 0.75)) drop-shadow(0 0 35px rgba(8, 42, 44, 0.9));
+      }
+      50% {
+        transform: translateY(-8px) scale(1.05) rotate(2deg);
+        filter: drop-shadow(0 0 35px rgba(212, 175, 55, 0.95)) drop-shadow(0 0 50px rgba(16, 185, 129, 0.6));
+      }
+    }
+    .animate-d20-pulse {
+      animation: d20MysticPulse 3s ease-in-out infinite;
+    }
+
+    @keyframes arcaneRingSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-arcane-spin {
+      animation: arcaneRingSpin 14s linear infinite;
+      transform-origin: center;
+    }
+
+    @keyframes arcaneRingSpinReverse {
+      from { transform: rotate(360deg); }
+      to { transform: rotate(0deg); }
+    }
+    .animate-arcane-spin-reverse {
+      animation: arcaneRingSpinReverse 9s linear infinite;
+      transform-origin: center;
+    }
+
+    @keyframes loadingBarProgress {
+      0% { width: 0%; opacity: 0.8; }
+      50% { width: 60%; opacity: 1; }
+      100% { width: 100%; opacity: 0.9; }
+    }
+    .animate-loading-bar {
+      animation: loadingBarProgress 2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+
+    .font-cinzel {
+      font-family: 'Cinzel', 'Georgia', serif;
+    }
+    .font-decorative {
+      font-family: 'Cinzel Decorative', 'Cinzel', 'Georgia', serif;
+    }
+    .gold-fantasy-glow {
+      text-shadow: 0 0 16px rgba(212, 175, 55, 0.55), 0 0 35px rgba(8, 42, 44, 0.9);
+    }
+    .dnd-header-title {
+      font-family: 'Cinzel Decorative', 'Cinzel', serif;
+      background: linear-gradient(135deg, #fff3b0 0%, #d4af37 45%, #b8860b 80%, #7d5904 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 14px rgba(212, 175, 55, 0.45));
+    }
+    #boot-splash.dismissed,
+    .boot-splash-dismissed {
+      display: none !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+      opacity: 0 !important;
+      z-index: -9999 !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500 selection:text-white">
+  <!-- Pantalla de Carga Épica: El Grimorio Errante (D20 Místico Dorado sobre Esmeralda Profundo #082a2c) -->
+  <div id="boot-splash" class="fixed inset-0 z-[60] flex flex-col items-center justify-center p-4 select-none transition-opacity duration-500 overflow-hidden"
+       style="background: radial-gradient(circle at center, #0e4447 0%, #082a2c 45%, #041718 85%, #020b0c 100%);">
+    
+    <!-- Contenedor del D20 Místico y Anillos Arcanos -->
+    <div class="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center">
+      
+      <!-- Resplandor Dorado y Esmeralda Ambiental -->
+      <div class="absolute w-52 h-52 rounded-full bg-[#d4af37]/15 blur-2xl pointer-events-none animate-pulse"></div>
+      
+      <!-- Anillo Arcano Exterior con Runas (Giro Horario) -->
+      <svg class="absolute inset-0 w-full h-full animate-arcane-spin pointer-events-none" viewBox="0 0 240 240">
+        <circle cx="120" cy="120" r="110" fill="none" stroke="#d4af37" stroke-width="1.5" stroke-dasharray="10 8 4 8" opacity="0.45" />
+        <circle cx="120" cy="120" r="98" fill="none" stroke="#d4af37" stroke-width="0.8" opacity="0.3" />
+        <!-- Nodos cardinales arcanos -->
+        <circle cx="120" cy="10" r="3.5" fill="#d4af37" />
+        <circle cx="230" cy="120" r="3.5" fill="#d4af37" />
+        <circle cx="120" cy="230" r="3.5" fill="#d4af37" />
+        <circle cx="10" cy="120" r="3.5" fill="#d4af37" />
+      </svg>
+
+      <!-- Anillo Arcano Interior (Giro Antihorario) -->
+      <svg class="absolute inset-0 w-full h-full animate-arcane-spin-reverse pointer-events-none" viewBox="0 0 240 240">
+        <circle cx="120" cy="120" r="85" fill="none" stroke="#d4af37" stroke-width="1" stroke-dasharray="6 6" opacity="0.5" />
+      </svg>
+
+      <!-- D20 Polihédrico Vectorial en Oro Místico (#d4af37) y Esmeralda (#082a2c) -->
+      <div class="relative w-40 h-40 sm:w-44 sm:h-44 animate-d20-pulse select-none">
+        <svg viewBox="0 0 200 200" class="w-full h-full filter drop-shadow-[0_0_22px_rgba(212,175,55,0.7)]">
+          <defs>
+            <linearGradient id="d20FacetCenter" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#0e4749" />
+              <stop offset="100%" stop-color="#062224" />
+            </linearGradient>
+            <linearGradient id="goldEdgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fdf4cf" />
+              <stop offset="50%" stop-color="#d4af37" />
+              <stop offset="100%" stop-color="#aa8214" />
+            </linearGradient>
+          </defs>
+
+          <!-- Facetas exteriores del Icosaedro D20 -->
+          <polygon points="100,52 100,20 170,60" fill="#0b3c3e" stroke="url(#goldEdgeGrad)" stroke-width="2" stroke-linejoin="round" />
+          <polygon points="100,52 100,20 30,60" fill="#0d4648" stroke="url(#goldEdgeGrad)" stroke-width="2" stroke-linejoin="round" />
+          <polygon points="100,52 58,125 30,60" fill="#093537" stroke="url(#goldEdgeGrad)" stroke-width="2" stroke-linejoin="round" />
+          <polygon points="58,125 30,60 30,140" fill="#062729" stroke="url(#goldEdgeGrad)" stroke-width="2" stroke-linejoin="round" />
+          <polygon points="58,125 30,140 100,180" fill="#051f21" stroke="url(#goldEdgeGrad)" stroke-width="2" stroke-linejoin="round" />
+          <polygon points="58,125 142,125 100,180" fill="#072d2f" stroke="url(#goldEdgeGrad)" stroke-width="2" stroke-linejoin="round" />
+          <polygon points="142,125 100,180 170,140" fill="#051f21" stroke="url(#goldEdgeGrad)" stroke-width="2" stroke-linejoin="round" />
+          <polygon points="142,125 170,140 170,60" fill="#08383a" stroke="url(#goldEdgeGrad)" stroke-width="2" stroke-linejoin="round" />
+          <polygon points="100,52 142,125 170,60" fill="#0b3e41" stroke="url(#goldEdgeGrad)" stroke-width="2" stroke-linejoin="round" />
+
+          <!-- Faceta Frontal Central con Gradiente Esmeralda -->
+          <polygon points="100,52 58,125 142,125" fill="url(#d20FacetCenter)" stroke="url(#goldEdgeGrad)" stroke-width="2.8" stroke-linejoin="round" />
+
+          <!-- Número 20 Legendario en Oro Místico -->
+          <circle cx="100" cy="72" r="2.5" fill="#fdf4cf" />
+          <text x="100" y="107" text-anchor="middle" fill="#d4af37" font-size="28" font-family="'Cinzel', serif" font-weight="900" letter-spacing="1" filter="drop-shadow(0 0 6px rgba(253,244,207,0.8))">
+            20
+          </text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Identidad Temática y Mensaje de Invocación -->
+    <div class="mt-4 flex flex-col items-center text-center max-w-md px-4 z-10">
+      <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#04191a]/80 border border-[#d4af37]/40 text-[#d4af37] text-[11px] font-mono tracking-[0.3em] font-semibold mb-2 shadow-inner">
+        ✦ EL GRIMORIO ERRANTE ✦
+      </span>
+      <h1 class="text-2xl sm:text-3xl font-bold tracking-[0.2em] font-decorative dnd-header-title">
+        RASTREADOR DE COMBATE
+      </h1>
+      <p class="mt-2 text-xs sm:text-sm tracking-[0.2em] text-[#d4af37] font-cinzel font-semibold animate-pulse drop-shadow-[0_0_12px_rgba(212,175,55,0.7)]">
+        ✦ GESTOR DE INICIATIVA Y ORDEN DE TURNOS ✦
+      </p>
+
+      <!-- Barra de Progreso Mística de 2 Segundos -->
+      <div class="mt-4 w-44 sm:w-52 h-1 bg-[#041718] rounded-full overflow-hidden border border-[#d4af37]/40 shadow-[0_0_10px_rgba(212,175,55,0.35)]">
+        <div class="h-full bg-gradient-to-r from-[#d4af37] via-[#fff5c0] to-[#d4af37] animate-loading-bar"></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    // Temporizador de 2 segundos exactos (2000ms) para transición fluida de salida
+    window.__splashStartTime = Date.now();
+    window.dismissBootSplash = function() {
+      var splash = document.getElementById('boot-splash');
+      if (!splash || splash.__isDismissed) return;
+      splash.__isDismissed = true;
+      var elapsed = Date.now() - (window.__splashStartTime || Date.now());
+      var remaining = Math.max(0, 2000 - elapsed);
+      setTimeout(function() {
+        var el = document.getElementById('boot-splash');
+        if (!el) return;
+        el.style.pointerEvents = 'none';
+        el.style.transition = 'opacity 400ms ease, visibility 400ms ease';
+        el.style.opacity = '0';
+        el.style.visibility = 'hidden';
+        setTimeout(function() {
+          var target = document.getElementById('boot-splash');
+          if (target) {
+            target.className += ' dismissed';
+            target.style.display = 'none';
+            target.style.visibility = 'hidden';
+            target.style.pointerEvents = 'none';
+            if (target.parentNode) {
+              target.parentNode.removeChild(target);
+            }
+          }
+        }, 420);
+      }, remaining);
+    };
+
+    // Auto-ejecución inmediata garantizada a los 2 segundos exactos (2000ms)
+    setTimeout(function() {
+      window.dismissBootSplash();
+    }, 2000);
+
+    // Fallback de seguridad incondicional a los 2.2s: asegura interactividad total y remoción inmediata
+    setTimeout(function() {
+      var fallbackSplash = document.getElementById('boot-splash');
+      if (fallbackSplash) {
+        fallbackSplash.className += ' dismissed';
+        fallbackSplash.style.pointerEvents = 'none';
+        fallbackSplash.style.opacity = '0';
+        fallbackSplash.style.visibility = 'hidden';
+        fallbackSplash.style.display = 'none';
+        if (fallbackSplash.parentNode) {
+          fallbackSplash.parentNode.removeChild(fallbackSplash);
+        }
+      }
+    }, 2200);
+
+    if (document.readyState === 'complete') {
+      window.dismissBootSplash();
+    } else {
+      window.addEventListener('load', window.dismissBootSplash);
+    }
+  </script>
+  <div id="root"></div>
+
+  <!-- React Application Logic -->
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo, useCallback } = React;
+
+    const SPANISH_CONDITIONS = [
+      'Envenenado', 'Ciego', 'Asustado', 'Inconsciente', 'Paralizado',
+      'Encantado', 'Ensordecido', 'Agarrado', 'Incapacitado', 'Invisible',
+      'Petrificado', 'Derribado', 'Apresado', 'Aturdido', 'Agotamiento'
+    ];
+
+    const DICE_CONFIG = [
+      { id: 4, label: 'd4', shape: 'Tetraedro', icon: '▲' },
+      { id: 6, label: 'd6', shape: 'Cubo', icon: '■' },
+      { id: 8, label: 'd8', shape: 'Octaedro', icon: '◆' },
+      { id: 10, label: 'd10', shape: 'Decaedro', icon: '⬟' },
+      { id: 12, label: 'd12', shape: 'Dodecaedro', icon: '⬢' },
+      { id: 20, label: 'd20', shape: 'Icosaedro', icon: '⬡' },
+      { id: 100, label: 'd100', shape: 'Porcentual', icon: '%' }
+    ];
+
+    const INITIAL_COMBATANTS = [
+      {
+        id: '1',
+        name: 'Sir Jonathan (Paladín)',
+        type: 'PLAYER',
+        initiative: 19,
+        armorClass: 18,
+        maxHp: 38,
+        currentHp: 34,
+        conditions: [],
+        temporaryEffects: [
+          { id: 'eff-1', name: 'Escudo de Fe', roundsRemaining: 10 },
+          { id: 'eff-2', name: 'Bendición', roundsRemaining: 3 }
+        ],
+        notes: 'Aura de Protección +3, Espacios de Castigo: 3/4'
+      },
+      {
+        id: '2',
+        name: 'Elira Moonwhisper (Maga)',
+        type: 'PLAYER',
+        initiative: 16,
+        armorClass: 13,
+        maxHp: 24,
+        currentHp: 18,
+        conditions: ['Concentración'],
+        temporaryEffects: [
+          { id: 'eff-3', name: 'Armadura de Mago', roundsRemaining: 8 }
+        ],
+        notes: 'Manteniendo Hechizo: Telaraña CD 15'
+      },
+      {
+        id: '3',
+        name: 'Capitán Vane (Aliado)',
+        type: 'NPC',
+        initiative: 14,
+        armorClass: 15,
+        maxHp: 28,
+        currentHp: 28,
+        conditions: [],
+        temporaryEffects: [],
+        notes: 'Ballesta pesada cargada'
+      },
+      {
+        id: '4',
+        name: 'Jefe Trasgo Grumnok',
+        type: 'MONSTER',
+        initiative: 12,
+        armorClass: 16,
+        maxHp: 42,
+        currentHp: 29,
+        conditions: ['Derribado'],
+        temporaryEffects: [
+          { id: 'eff-4', name: 'Veneno', roundsRemaining: 2 }
+        ],
+        notes: 'Multiataque (2 ataques de cimitarra +5)'
+      },
+      {
+        id: '5',
+        name: 'Lobo Huargo Feral',
+        type: 'MONSTER',
+        initiative: 9,
+        armorClass: 13,
+        maxHp: 18,
+        currentHp: 0,
+        conditions: ['Inconsciente'],
+        temporaryEffects: [],
+        notes: 'Tácticas de manada, derribo con mordisco'
+      }
+    ];
+
+    // ==========================================
+    // RENDERIZADOR VECTORIAL DE DADOS 3D
+    // ==========================================
+    function PolyhedralDiceMesh({ diceType, value, isRolling, isCritHit, isCritMiss }) {
+      const palette = isCritHit
+        ? {
+            faceCenter: '#065f46',
+            faceLight: '#047857',
+            faceMid: '#064e3b',
+            faceDark: '#022c22',
+            stroke: '#fbbf24',
+            textColor: '#fef08a'
+          }
+        : isCritMiss
+        ? {
+            faceCenter: '#881337',
+            faceLight: '#be123c',
+            faceMid: '#4c0519',
+            faceDark: '#2a020d',
+            stroke: '#f43f5e',
+            textColor: '#ffe4e6'
+          }
+        : {
+            faceCenter: '#312e81',
+            faceLight: '#4338ca',
+            faceMid: '#1e1b4b',
+            faceDark: '#0f0e26',
+            stroke: '#818cf8',
+            textColor: '#ffffff'
+          };
+
+      if (diceType === 20) {
+        return (
+          <svg viewBox="0 0 200 200" className="w-full h-full filter drop-shadow-2xl">
+            <defs>
+              <linearGradient id="grad-center" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor={palette.faceLight} />
+                <stop offset="100%" stopColor={palette.faceCenter} />
+              </linearGradient>
+              <linearGradient id="grad-top" x1="0%" y1="100%" x2="50%" y2="0%">
+                <stop offset="0%" stopColor={palette.faceMid} />
+                <stop offset="100%" stopColor={palette.faceLight} />
+              </linearGradient>
+              <linearGradient id="grad-side" x1="100%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor={palette.faceDark} />
+                <stop offset="100%" stopColor={palette.faceMid} />
+              </linearGradient>
+            </defs>
+
+            <polygon points="100,10 100,45 180,55" fill="url(#grad-top)" stroke={palette.stroke} strokeWidth="1.5" />
+            <polygon points="100,10 20,55 100,45" fill="url(#grad-side)" stroke={palette.stroke} strokeWidth="1.5" />
+            <polygon points="20,55 45,140 100,45" fill="url(#grad-top)" stroke={palette.stroke} strokeWidth="1.5" />
+            <polygon points="20,55 20,145 45,140" fill="url(#grad-side)" stroke={palette.stroke} strokeWidth="1.5" />
+            <polygon points="45,140 20,145 100,190" fill="url(#grad-top)" stroke={palette.stroke} strokeWidth="1.5" />
+            <polygon points="45,140 100,190 155,140" fill="url(#grad-side)" stroke={palette.stroke} strokeWidth="1.5" />
+            <polygon points="155,140 100,190 180,145" fill="url(#grad-top)" stroke={palette.stroke} strokeWidth="1.5" />
+            <polygon points="155,140 180,145 180,55" fill="url(#grad-side)" stroke={palette.stroke} strokeWidth="1.5" />
+            <polygon points="100,45 155,140 180,55" fill="url(#grad-top)" stroke={palette.stroke} strokeWidth="1.5" />
+
+            <polygon points="100,45 45,140 155,140" fill="url(#grad-center)" stroke={palette.stroke} strokeWidth="2.5" />
+
+            <line x1="100" y1="45" x2="100" y2="10" stroke={palette.stroke} strokeWidth="1" opacity="0.6" />
+            <line x1="45" y1="140" x2="20" y2="145" stroke={palette.stroke} strokeWidth="1" opacity="0.6" />
+            <line x1="155" y1="140" x2="180" y2="145" stroke={palette.stroke} strokeWidth="1" opacity="0.6" />
+
+            <text
+              x="100"
+              y="118"
+              textAnchor="middle"
+              fill={palette.textColor}
+              fontSize="46"
+              fontWeight="900"
+              fontFamily="JetBrains Mono, monospace"
+            >
+              {value}
+            </text>
+          </svg>
+        );
+      }
+
+      if (diceType === 12) {
+        return (
+          <svg viewBox="0 0 200 200" className="w-full h-full filter drop-shadow-2xl">
+            <polygon points="100,15 155,30 140,80 100,60 60,80 45,30" fill={palette.faceDark} stroke={palette.stroke} strokeWidth="1.5" />
+            <polygon points="155,30 185,85 160,135 125,120 140,80" fill={palette.faceMid} stroke={palette.stroke} strokeWidth="1.5" />
+            <polygon points="160,135 130,185 85,175 100,135 125,120" fill={palette.faceLight} stroke={palette.stroke} strokeWidth="1.5" />
+            <polygon points="85,175 40,155 40,110 75,100 100,135" fill={palette.faceMid} stroke={palette.stroke} strokeWidth="1.5" />
+            <polygon points="45,30 60,80 75,100 40,110 15,70" fill={palette.faceDark} stroke={palette.stroke} strokeWidth="1.5" />
+            <polygon points="100,60 140,80 125,120 75,120 60,80" fill={palette.faceCenter} stroke={palette.stroke} strokeWidth="2.5" />
+            <text x="100" y="105" textAnchor="middle" fill={palette.textColor} fontSize="38" fontWeight="900" fontFamily="JetBrains Mono, monospace">
+              {value}
+            </text>
+          </svg>
+        );
+      }
+
+      if (diceType === 6) {
+        return (
+          <svg viewBox="0 0 200 200" className="w-full h-full filter drop-shadow-2xl">
+            <polygon points="100,20 170,60 100,100 30,60" fill={palette.faceLight} stroke={palette.stroke} strokeWidth="2" />
+            <polygon points="170,60 170,140 100,180 100,100" fill={palette.faceMid} stroke={palette.stroke} strokeWidth="2" />
+            <polygon points="30,60 100,100 100,180 30,140" fill={palette.faceCenter} stroke={palette.stroke} strokeWidth="2.5" />
+            <text x="65" y="132" textAnchor="middle" fill={palette.textColor} fontSize="44" fontWeight="900" fontFamily="JetBrains Mono, monospace">
+              {value}
+            </text>
+          </svg>
+        );
+      }
+
+      if (diceType === 8) {
+        return (
+          <svg viewBox="0 0 200 200" className="w-full h-full filter drop-shadow-2xl">
+            <polygon points="100,15 175,95 100,120" fill={palette.faceLight} stroke={palette.stroke} strokeWidth="2" />
+            <polygon points="100,15 25,95 100,120" fill={palette.faceCenter} stroke={palette.stroke} strokeWidth="2.5" />
+            <polygon points="25,95 100,185 100,120" fill={palette.faceDark} stroke={palette.stroke} strokeWidth="2" />
+            <polygon points="175,95 100,185 100,120" fill={palette.faceMid} stroke={palette.stroke} strokeWidth="2" />
+            <text x="75" y="100" textAnchor="middle" fill={palette.textColor} fontSize="42" fontWeight="900" fontFamily="JetBrains Mono, monospace">
+              {value}
+            </text>
+          </svg>
+        );
+      }
+
+      if (diceType === 4) {
+        return (
+          <svg viewBox="0 0 200 200" className="w-full h-full filter drop-shadow-2xl">
+            <polygon points="100,20 180,165 100,135" fill={palette.faceMid} stroke={palette.stroke} strokeWidth="2" />
+            <polygon points="100,20 20,165 100,135" fill={palette.faceCenter} stroke={palette.stroke} strokeWidth="2.5" />
+            <polygon points="20,165 180,165 100,135" fill={palette.faceDark} stroke={palette.stroke} strokeWidth="2" />
+            <text x="100" y="125" textAnchor="middle" fill={palette.textColor} fontSize="42" fontWeight="900" fontFamily="JetBrains Mono, monospace">
+              {value}
+            </text>
+          </svg>
+        );
+      }
+
+      return (
+        <svg viewBox="0 0 200 200" className="w-full h-full filter drop-shadow-2xl">
+          <polygon points="100,15 165,65 100,110 35,65" fill={palette.faceLight} stroke={palette.stroke} strokeWidth="2" />
+          <polygon points="35,65 100,110 100,185 20,130" fill={palette.faceCenter} stroke={palette.stroke} strokeWidth="2.5" />
+          <polygon points="165,65 100,110 100,185 180,130" fill={palette.faceMid} stroke={palette.stroke} strokeWidth="2" />
+          <text x="100" y="115" textAnchor="middle" fill={palette.textColor} fontSize={diceType === 100 ? "34" : "44"} fontWeight="900" fontFamily="JetBrains Mono, monospace">
+            {value}
+          </text>
+        </svg>
+      );
+    }
+
+    // ==========================================
+    // MOTOR DE AUDIO Y FÍSICA 3D PARA DADOS POLIHÉDRICOS (TIPO NIVEL20 / DICE-BOX)
+    // ==========================================
+    class WebAudioDiceSynthesizer {
+      constructor() {
+        this.ctx = null;
+        this.hasInteracted = false;
+      }
+      resume() {
+        this.hasInteracted = true;
+        if (!this.ctx && typeof window !== 'undefined') {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            try { this.ctx = new AudioCtx(); } catch (e) {}
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          return this.ctx.resume().catch(() => {});
+        }
+        return Promise.resolve();
+      }
+      getContext() {
+        if (typeof window === 'undefined') return null;
+        if (!this.ctx) {
+          if (!this.hasInteracted) return null;
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            try { this.ctx = new AudioCtx(); } catch (e) {}
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+      playBounce(intensity = 1.0) {
+        const ctx = this.getContext();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const filter = ctx.createBiquadFilter();
+          const baseFreq = 180 + Math.random() * 220;
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(baseFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.4, now + 0.045);
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(baseFreq * 1.5, now);
+          filter.Q.setValueAtTime(3.0, now);
+          const vol = Math.min(0.35, 0.08 + intensity * 0.22);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.055);
+        } catch (e) {}
+      }
+      playSettled() {
+        const ctx = this.getContext();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          [880, 1320].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+            gain.gain.setValueAtTime(0.08, now + idx * 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.06 + 0.35);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.06);
+            osc.stop(now + idx * 0.06 + 0.4);
+          });
+        } catch (e) {}
+      }
+      playCriticalHit() {
+        const ctx = this.getContext();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + i * 0.08);
+            gain.gain.setValueAtTime(0.12, now + i * 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 0.6);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.08);
+            osc.stop(now + i * 0.08 + 0.65);
+          });
+        } catch (e) {}
+      }
+      playCriticalMiss() {
+        const ctx = this.getContext();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(95, now);
+          osc.frequency.exponentialRampToValueAtTime(35, now + 0.45);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.55);
+        } catch (e) {}
+      }
+
+      playMonsterRoar() {
+        const ctx = this.getContext();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime;
+          // Sub-bajo profundo y rugido de dragón
+          const osc1 = ctx.createOscillator();
+          const gain1 = ctx.createGain();
+          osc1.type = 'sawtooth';
+          osc1.frequency.setValueAtTime(65, now);
+          osc1.frequency.exponentialRampToValueAtTime(30, now + 1.25);
+          
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(160, now);
+          filter.frequency.linearRampToValueAtTime(520, now + 0.35);
+          filter.frequency.exponentialRampToValueAtTime(80, now + 1.25);
+
+          gain1.gain.setValueAtTime(0.001, now);
+          gain1.gain.linearRampToValueAtTime(0.28, now + 0.2);
+          gain1.gain.exponentialRampToValueAtTime(0.0001, now + 1.25);
+
+          osc1.connect(filter);
+          filter.connect(gain1);
+          gain1.connect(ctx.destination);
+          osc1.start(now);
+          osc1.stop(now + 1.3);
+
+          // Componente resonante de garganta
+          const osc2 = ctx.createOscillator();
+          const gain2 = ctx.createGain();
+          osc2.type = 'triangle';
+          osc2.frequency.setValueAtTime(120, now);
+          osc2.frequency.exponentialRampToValueAtTime(45, now + 1.1);
+          gain2.gain.setValueAtTime(0.001, now);
+          gain2.gain.linearRampToValueAtTime(0.18, now + 0.15);
+          gain2.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
+          osc2.connect(gain2);
+          gain2.connect(ctx.destination);
+          osc2.start(now);
+          osc2.stop(now + 1.15);
+        } catch (e) {}
+      }
+    }
+
+    const globalAudioSynth = new WebAudioDiceSynthesizer();
+
+    class Dice3DPhysicsEngine {
+      constructor(canvas, callbacks = {}) {
+        this.canvas = canvas;
+        this.callbacks = callbacks;
+        this.audio = globalAudioSynth;
+        this.dice = [];
+        this.isRunning = false;
+        this.animFrameId = null;
+        this.allSettledTriggered = false;
+        this.elapsedSeconds = 0;
+
+        this.GRAVITY = -34.0;
+        this.FLOOR_Y = -3.2;
+        this.RESTITUTION = 0.54;
+        this.FRICTION = 0.94;
+        this.ANGULAR_DAMPING = 0.93;
+
+        this.initThree();
+      }
+
+      initThree() {
+        if (typeof THREE === 'undefined') return;
+        this.scene = new THREE.Scene();
+
+        const aspect = (window.innerWidth || 1) / (window.innerHeight || 1);
+        this.camera = new THREE.PerspectiveCamera(42, aspect, 0.1, 100);
+        this.camera.position.set(0, 9.5, 18.5);
+        this.camera.lookAt(0, -0.5, 0);
+
+        this.renderer = new THREE.WebGLRenderer({
+          canvas: this.canvas,
+          alpha: true,
+          antialias: true,
+          powerPreference: 'high-performance'
+        });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+        this.scene.add(ambientLight);
+
+        const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.9);
+        dirLight1.position.set(12, 22, 16);
+        this.scene.add(dirLight1);
+
+        const dirLight2 = new THREE.DirectionalLight(0x818cf8, 0.6);
+        dirLight2.position.set(-16, 12, -8);
+        this.scene.add(dirLight2);
+
+        this.handleResize = this.handleResize.bind(this);
+        window.addEventListener('resize', this.handleResize);
+      }
+
+      handleResize() {
+        if (!this.renderer || !this.camera) return;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        this.camera.aspect = w / h;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(w, h);
+      }
+
+      createFaceTexture(text, isCrit20, isCrit1) {
+        const cvs = document.createElement('canvas');
+        cvs.width = 128;
+        cvs.height = 128;
+        const ctx = cvs.getContext('2d');
+        ctx.clearRect(0, 0, 128, 128);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(64, 64, 48, 0, Math.PI * 2);
+        if (isCrit20) {
+          ctx.fillStyle = 'rgba(6, 95, 70, 0.95)';
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 6;
+        } else if (isCrit1) {
+          ctx.fillStyle = 'rgba(136, 19, 55, 0.95)';
+          ctx.strokeStyle = '#f43f5e';
+          ctx.lineWidth = 6;
+        } else {
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+          ctx.strokeStyle = '#818cf8';
+          ctx.lineWidth = 4;
+        }
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = 'bold 44px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = isCrit20 ? '#fef08a' : isCrit1 ? '#ffe4e6' : '#ffffff';
+        ctx.shadowColor = 'rgba(0,0,0,0.85)';
+        ctx.shadowBlur = 6;
+        ctx.fillText(text, 64, 64);
+        if (text === '6' || text === '9') {
+          ctx.beginPath();
+          ctx.arc(64, 92, 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = ctx.fillStyle;
+          ctx.fill();
+        }
+        ctx.restore();
+
+        const texture = new THREE.CanvasTexture(cvs);
+        texture.needsUpdate = true;
+        return texture;
+      }
+
+      createPolyhedralMesh(diceType, targetValue) {
+        let geometry;
+        switch (diceType) {
+          case 4:
+            geometry = new THREE.TetrahedronGeometry(1.9, 0);
+            break;
+          case 6:
+            geometry = new THREE.BoxGeometry(2.0, 2.0, 2.0);
+            break;
+          case 8:
+            geometry = new THREE.OctahedronGeometry(1.8, 0);
+            break;
+          case 10:
+          case 100:
+            geometry = new THREE.CylinderGeometry(0, 1.8, 2.6, 10, 1);
+            break;
+          case 12:
+            geometry = new THREE.DodecahedronGeometry(1.7, 0);
+            break;
+          case 20:
+          default:
+            geometry = new THREE.IcosahedronGeometry(1.8, 0);
+            break;
+        }
+
+        geometry = geometry.toNonIndexed();
+        geometry.computeVertexNormals();
+
+        const isCritHit = diceType === 20 && targetValue === 20;
+        const isCritMiss = diceType === 20 && targetValue === 1;
+
+        const baseColor = isCritHit ? 0x064e3b : isCritMiss ? 0x4c0519 : 0x1e1b4b;
+        const edgeColor = isCritHit ? 0xfbbf24 : isCritMiss ? 0xf43f5e : 0x818cf8;
+
+        const material = new THREE.MeshStandardMaterial({
+          color: baseColor,
+          roughness: 0.28,
+          metalness: 0.72
+        });
+
+        const baseMesh = new THREE.Mesh(geometry, material);
+
+        const wireframeGeo = new THREE.WireframeGeometry(geometry);
+        const wireframeMat = new THREE.LineBasicMaterial({
+          color: edgeColor,
+          linewidth: 2,
+          transparent: true,
+          opacity: 0.75
+        });
+        const wireframeMesh = new THREE.LineSegments(wireframeGeo, wireframeMat);
+
+        const group = new THREE.Group();
+        group.add(baseMesh);
+        group.add(wireframeMesh);
+
+        const pos = geometry.attributes.position.array;
+        const faceCount = pos.length / 9;
+        const rawFaces = [];
+
+        for (let f = 0; f < faceCount; f++) {
+          const ax = pos[f * 9], ay = pos[f * 9 + 1], az = pos[f * 9 + 2];
+          const bx = pos[f * 9 + 3], by = pos[f * 9 + 4], bz = pos[f * 9 + 5];
+          const cx = pos[f * 9 + 6], cy = pos[f * 9 + 7], cz = pos[f * 9 + 8];
+
+          const center = new THREE.Vector3((ax + bx + cx) / 3, (ay + by + cy) / 3, (az + bz + cz) / 3);
+          const normal = center.clone().normalize();
+          rawFaces.push({ center, normal });
+        }
+
+        const uniqueFaces = [];
+        rawFaces.forEach(rf => {
+          const exists = uniqueFaces.some(uf => uf.normal.angleTo(rf.normal) < 0.18);
+          if (!exists) {
+            uniqueFaces.push(rf);
+          }
+        });
+
+        const facesWithValues = [];
+        const totalFaces = Math.min(diceType, uniqueFaces.length);
+
+        uniqueFaces.slice(0, totalFaces).forEach((uf, idx) => {
+          let faceValue = idx + 1;
+          if (diceType === 10) {
+            faceValue = idx;
+          } else if (diceType === 100) {
+            faceValue = idx * 10;
+          }
+
+          facesWithValues.push({
+            value: faceValue,
+            normal: uf.normal,
+            center: uf.center
+          });
+
+          const is20 = diceType === 20 && faceValue === 20;
+          const is1 = diceType === 20 && faceValue === 1;
+          const texture = this.createFaceTexture(`${faceValue}`, is20, is1);
+
+          const badgeGeo = new THREE.PlaneGeometry(1.05, 1.05);
+          const badgeMat = new THREE.MeshBasicMaterial({
+            map: texture,
+            transparent: true,
+            side: THREE.DoubleSide,
+            depthWrite: false
+          });
+          const badgeMesh = new THREE.Mesh(badgeGeo, badgeMat);
+          badgeMesh.position.copy(uf.center.clone().multiplyScalar(1.025));
+          badgeMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), uf.normal);
+          group.add(badgeMesh);
+        });
+
+        return { group, normals: facesWithValues };
+      }
+
+      throwDice(diceSpecs) {
+        if (typeof THREE === 'undefined') return;
+        this.clear();
+        this.elapsedSeconds = 0;
+        this.allSettledTriggered = false;
+
+        const count = diceSpecs.length;
+
+        diceSpecs.forEach((spec, index) => {
+          const { group, normals } = this.createPolyhedralMesh(spec.diceType, spec.targetValue);
+
+          let targetFace = normals.find(n => n.value === spec.targetValue);
+          if (!targetFace && normals.length > 0) {
+            targetFace = normals[0];
+          }
+
+          const cameraViewVector = new THREE.Vector3(0, 0.42, 0.91).normalize();
+          const targetQuat = new THREE.Quaternion();
+          if (targetFace) {
+            targetQuat.setFromUnitVectors(targetFace.normal, cameraViewVector);
+          }
+
+          const side = index % 2 === 0 ? -1 : 1;
+          const startX = side * (8.0 + Math.random() * 4.0);
+          const startY = 4.5 + Math.random() * 4.5;
+          const startZ = -4.0 - Math.random() * 4.0;
+
+          // Multi-dice bounded cluster targeting (supports 1 to 20+ dice)
+          const cols = count <= 3 ? count : Math.min(6, Math.ceil(Math.sqrt(count * 1.6)));
+          const row = Math.floor(index / cols);
+          const col = index % cols;
+          const spacingX = Math.min(2.2, 12.0 / Math.max(cols, 1));
+          const spacingZ = 1.7;
+          const targetCenterX = (col - (cols - 1) / 2) * spacingX + (Math.random() - 0.5) * 0.6;
+          const targetCenterZ = (row - 1) * spacingZ + (Math.random() - 0.5) * 0.6;
+
+          const vx = (targetCenterX - startX) * (1.5 + Math.random() * 0.35);
+          const vy = 11.0 + Math.random() * 7.0;
+          const vz = (targetCenterZ - startZ) * (0.8 + Math.random() * 0.3);
+
+          const angVel = {
+            x: (Math.random() - 0.5) * 28.0,
+            y: (Math.random() - 0.5) * 32.0,
+            z: (Math.random() - 0.5) * 28.0
+          };
+
+          group.position.set(startX, startY, startZ);
+          group.rotation.set(Math.random() * Math.PI * 2, Math.random() * Math.PI * 2, Math.random() * Math.PI * 2);
+          this.scene.add(group);
+
+          const die = {
+            id: spec.id,
+            diceType: spec.diceType,
+            targetValue: spec.targetValue,
+            meshGroup: group,
+            pos: { x: startX, y: startY, z: startZ },
+            vel: { x: vx, y: vy, z: vz },
+            angVel,
+            targetQuaternion: targetQuat,
+            isSettled: false,
+            settleProgress: 0,
+            bounces: 0,
+            mass: 1.0,
+            settleDelay: Math.min(1.35, 0.85 + (index % 8) * 0.05)
+          };
+
+          this.dice.push(die);
+        });
+
+        this.startLoop();
+      }
+
+      startLoop() {
+        if (this.isRunning) return;
+        this.isRunning = true;
+        let lastTime = performance.now();
+
+        const loop = (currentTime) => {
+          const dt = Math.min((currentTime - lastTime) / 1000, 0.05);
+          lastTime = currentTime;
+
+          this.updatePhysics(dt);
+          this.renderer.render(this.scene, this.camera);
+
+          if (this.isRunning) {
+            this.animFrameId = requestAnimationFrame(loop);
+          }
+        };
+
+        this.animFrameId = requestAnimationFrame(loop);
+      }
+
+      updatePhysics(dt) {
+        this.elapsedSeconds += dt;
+        let allSettled = true;
+
+        for (const die of this.dice) {
+          if (die.isSettled) continue;
+          allSettled = false;
+
+          die.vel.y += this.GRAVITY * dt;
+          die.pos.x += die.vel.x * dt;
+          die.pos.y += die.vel.y * dt;
+          die.pos.z += die.vel.z * dt;
+
+          if (die.pos.y <= this.FLOOR_Y) {
+            die.pos.y = this.FLOOR_Y;
+            const impactSpeed = Math.abs(die.vel.y);
+
+            if (impactSpeed > 1.2) {
+              die.vel.y = -die.vel.y * this.RESTITUTION;
+              die.vel.x *= this.FRICTION;
+              die.vel.z *= this.FRICTION;
+
+              die.angVel.x = die.angVel.x * this.ANGULAR_DAMPING + (Math.random() - 0.5) * 4;
+              die.angVel.z = die.angVel.z * this.ANGULAR_DAMPING + (Math.random() - 0.5) * 4;
+
+              die.bounces++;
+              this.audio.playBounce(Math.min(1.0, impactSpeed / 18.0));
+            } else {
+              die.vel.y = 0;
+              die.vel.x *= 0.88;
+              die.vel.z *= 0.88;
+            }
+          }
+
+          if (die.pos.x < -8.5) { die.pos.x = -8.5; die.vel.x = -die.vel.x * 0.6; }
+          if (die.pos.x > 8.5) { die.pos.x = 8.5; die.vel.x = -die.vel.x * 0.6; }
+          if (die.pos.z < -10) { die.pos.z = -10; die.vel.z = -die.vel.z * 0.6; }
+          if (die.pos.z > 5) { die.pos.z = 5; die.vel.z = -die.vel.z * 0.6; }
+
+          // Deceleración progresiva antes del frenado final
+          if (this.elapsedSeconds >= 0.8) {
+            die.vel.x *= 0.92;
+            die.vel.z *= 0.92;
+            die.angVel.x *= 0.92;
+            die.angVel.y *= 0.92;
+            die.angVel.z *= 0.92;
+          }
+
+          if (this.elapsedSeconds >= die.settleDelay) {
+            die.vel.x *= 0.82;
+            die.vel.y *= 0.82;
+            die.vel.z *= 0.82;
+            die.settleProgress += dt * 3.5;
+            if (die.settleProgress >= 1.0) {
+              die.settleProgress = 1.0;
+              die.isSettled = true;
+              die.vel.x = 0;
+              die.vel.y = 0;
+              die.vel.z = 0;
+              die.meshGroup.quaternion.copy(die.targetQuaternion);
+            } else {
+              die.meshGroup.quaternion.slerp(die.targetQuaternion, die.settleProgress);
+            }
+          } else {
+            const deltaEuler = new THREE.Euler(
+              die.angVel.x * dt,
+              die.angVel.y * dt,
+              die.angVel.z * dt
+            );
+            const deltaQuat = new THREE.Quaternion().setFromEuler(deltaEuler);
+            die.meshGroup.quaternion.multiply(deltaQuat);
+          }
+
+          die.meshGroup.position.set(die.pos.x, die.pos.y, die.pos.z);
+        }
+
+        if (allSettled && this.dice.length > 0 && !this.allSettledTriggered) {
+          this.allSettledTriggered = true;
+          this.handleSettledComplete();
+        }
+      }
+
+      handleSettledComplete() {
+        this.audio.playSettled();
+        const hasNat20 = this.dice.some(d => d.diceType === 20 && d.targetValue === 20);
+        const hasNat1 = this.dice.some(d => d.diceType === 20 && d.targetValue === 1);
+
+        if (hasNat20) {
+          this.audio.playCriticalHit();
+        } else if (hasNat1) {
+          this.audio.playCriticalMiss();
+        }
+
+        if (this.callbacks.onAllSettled) {
+          this.callbacks.onAllSettled();
+        }
+      }
+
+      clear() {
+        if (this.animFrameId) {
+          cancelAnimationFrame(this.animFrameId);
+          this.animFrameId = null;
+        }
+        this.isRunning = false;
+        this.dice.forEach(d => {
+          this.scene.remove(d.meshGroup);
+        });
+        this.dice = [];
+        if (this.renderer && this.scene && this.camera) {
+          this.renderer.clear();
+        }
+      }
+
+      destroy() {
+        this.clear();
+        window.removeEventListener('resize', this.handleResize);
+      }
+    }
+
+    // ==========================================
+    // OVERLAY DE DADOS 3D EN PANTALLA COMPLETA
+    // ==========================================
+    function Fullscreen3DDiceOverlay({ currentRollRequest, onApplyInitiative, onClearRoll, onReThrow }) {
+      const canvasRef = useRef(null);
+      const engineRef = useRef(null);
+      const [rollResult, setRollResult] = useState(null);
+      const [isSettled, setIsSettled] = useState(false);
+      const autoClearTimerRef = useRef(null);
+
+      useEffect(() => {
+        if (!canvasRef.current) return;
+        const engine = new Dice3DPhysicsEngine(canvasRef.current, {
+          onAllSettled: () => {
+            setIsSettled(true);
+          }
+        });
+        engineRef.current = engine;
+        return () => {
+          engine.destroy();
+          if (autoClearTimerRef.current) clearTimeout(autoClearTimerRef.current);
+        };
+      }, []);
+
+      const executeThrow = useCallback((request) => {
+        if (!engineRef.current) return;
+        setIsSettled(false);
+        setRollResult(null);
+        if (autoClearTimerRef.current) clearTimeout(autoClearTimerRef.current);
+
+        const diceSpecs = [];
+        const singleResults = [];
+
+        request.dice.forEach((group) => {
+          for (let i = 0; i < group.count; i++) {
+            let rolled = Math.floor(Math.random() * group.type) + 1;
+            if (group.type === 100) {
+              rolled = Math.floor(Math.random() * 10) * 10;
+            }
+
+            const dieId = `die-${Date.now()}-${group.type}-${i}`;
+            const isCrit20 = group.type === 20 && rolled === 20;
+            const isCrit1 = group.type === 20 && rolled === 1;
+
+            diceSpecs.push({
+              id: dieId,
+              diceType: group.type,
+              targetValue: rolled
+            });
+
+            singleResults.push({
+              id: dieId,
+              diceType: group.type,
+              value: rolled,
+              isCrit20,
+              isCrit1
+            });
+          }
+        });
+
+        const mod = request.modifier || 0;
+        let total = 0;
+        let chosenDieId = null;
+        const diceSum = singleResults.reduce((acc, curr) => acc + curr.value, 0);
+
+        if (request.rollMode === 'ADVANTAGE' && singleResults.length >= 2) {
+          const highestVal = Math.max(...singleResults.map(r => r.value));
+          const chosen = singleResults.find(r => r.value === highestVal);
+          chosenDieId = chosen ? chosen.id : null;
+          total = highestVal + mod;
+        } else if (request.rollMode === 'DISADVANTAGE' && singleResults.length >= 2) {
+          const lowestVal = Math.min(...singleResults.map(r => r.value));
+          const chosen = singleResults.find(r => r.value === lowestVal);
+          chosenDieId = chosen ? chosen.id : null;
+          total = lowestVal + mod;
+        } else {
+          total = diceSum + mod;
+        }
+
+        const isCriticalHit = singleResults.some(r => r.diceType === 20 && r.value === 20);
+        const isCriticalMiss = singleResults.some(r => r.diceType === 20 && r.value === 1);
+
+        const result = {
+          request,
+          diceResults: singleResults,
+          diceSum,
+          modifier: mod,
+          total,
+          chosenDieId,
+          isCriticalHit,
+          isCriticalMiss,
+          timestamp: Date.now()
+        };
+
+        setRollResult(result);
+        engineRef.current.throwDice(diceSpecs);
+      }, []);
+
+      useEffect(() => {
+        if (currentRollRequest) {
+          executeThrow(currentRollRequest);
+        } else {
+          if (engineRef.current) engineRef.current.clear();
+          setIsSettled(false);
+          setRollResult(null);
+        }
+      }, [currentRollRequest, executeThrow]);
+
+      useEffect(() => {
+        if (isSettled && rollResult) {
+          const bannerDuration = rollResult.diceResults.length > 5 ? 4500 : 3500;
+          autoClearTimerRef.current = setTimeout(() => {
+            handleDismiss();
+          }, bannerDuration);
+
+          return () => {
+            if (autoClearTimerRef.current) clearTimeout(autoClearTimerRef.current);
+          };
+        }
+      }, [isSettled, rollResult]);
+
+      useEffect(() => {
+        if (!isSettled) return;
+        let active = true;
+        let cleanup = () => {};
+        const timer = setTimeout(() => {
+          if (!active) return;
+          const handleGlobalClick = (e) => {
+            const target = e.target;
+            if (target && target.closest && (target.closest('#dice-result-banner') || target.closest('#quick-dice-bar'))) return;
+            handleDismiss();
+          };
+          window.addEventListener('pointerdown', handleGlobalClick);
+          cleanup = () => window.removeEventListener('pointerdown', handleGlobalClick);
+        }, 150);
+
+        return () => {
+          active = false;
+          clearTimeout(timer);
+          cleanup();
+        };
+      }, [isSettled]);
+
+      const handleDismiss = () => {
+        if (autoClearTimerRef.current) clearTimeout(autoClearTimerRef.current);
+        if (engineRef.current) engineRef.current.clear();
+        setIsSettled(false);
+        setRollResult(null);
+        onClearRoll();
+      };
+
+      const handleApplyToInitiative = () => {
+        if (rollResult && rollResult.request && rollResult.request.targetCombatantId && onApplyInitiative) {
+          onApplyInitiative(rollResult.request.targetCombatantId, rollResult.total);
+        }
+        handleDismiss();
+      };
+
+      const handleReThrowClick = () => {
+        if (currentRollRequest) {
+          executeThrow(currentRollRequest);
+        } else if (onReThrow) {
+          onReThrow();
+        }
+      };
+
+      return (
+        <React.Fragment>
+          <canvas
+            ref={canvasRef}
+            id="dice-physics-canvas"
+            className="fixed inset-0 pointer-events-none z-50 w-full h-full"
+          />
+
+          {isSettled && rollResult && (
+            <div
+              id="dice-result-banner"
+              className="fixed top-8 left-1/2 -translate-x-1/2 z-50 max-w-xl w-[92vw] pointer-events-auto animate-fade-in"
+              onMouseEnter={() => {
+                if (autoClearTimerRef.current) clearTimeout(autoClearTimerRef.current);
+              }}
+            >
+              <div
+                className={`rounded-2xl p-4 sm:p-5 shadow-2xl backdrop-blur-xl border transition-all duration-300 ${
+                  rollResult.isCriticalHit
+                    ? 'bg-slate-950/95 border-amber-400/90 shadow-glow-amber ring-2 ring-amber-400/40'
+                    : rollResult.isCriticalMiss
+                    ? 'bg-slate-950/95 border-rose-500/90 shadow-glow-rose ring-2 ring-rose-500/40'
+                    : 'bg-slate-900/95 border-slate-700/80 shadow-slate-950/90'
+                }`}
+              >
+                <div className="flex items-center justify-between pb-2.5 border-b border-slate-800">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xl">🎲</span>
+                    <div>
+                      <h3 className="text-sm font-bold text-white tracking-wide">
+                        {rollResult.request.title ||
+                          (rollResult.request.targetCombatantName
+                            ? `Tirada de ${rollResult.request.targetCombatantName}`
+                            : 'Resultado de Dados 3D')}
+                      </h3>
+                      <p className="text-[11px] text-slate-400">
+                        {rollResult.diceResults.length > 1
+                          ? `${rollResult.diceResults.length} dados polihédricos lanzados con colisión física`
+                          : 'Física 3D polihédrica realista en pantalla completa'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={handleDismiss}
+                    title="Cerrar (Esc)"
+                    className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {rollResult.isCriticalHit && (
+                  <div className="mt-3 py-1.5 px-3 rounded-xl bg-gradient-to-r from-amber-500/20 via-emerald-500/25 to-amber-500/20 border border-amber-400 text-amber-300 font-extrabold text-xs uppercase tracking-widest text-center shadow-glow-amber animate-pulse">
+                    ✨ ¡ÉXITO CRÍTICO! (Natural 20) ✨
+                  </div>
+                )}
+                {rollResult.isCriticalMiss && (
+                  <div className="mt-3 py-1.5 px-3 rounded-xl bg-gradient-to-r from-rose-950 via-rose-900 to-rose-950 border border-rose-500 text-rose-300 font-extrabold text-xs uppercase tracking-widest text-center shadow-glow-rose animate-pulse">
+                    💀 ¡PIFIA CRÍTICA! (Natural 1) 💀
+                  </div>
+                )}
+
+                {/* Desglose de Dados Individuales */}
+                <div className="my-3.5 flex flex-col items-center gap-2.5">
+                  <div className="max-h-36 overflow-y-auto px-2 py-2 rounded-xl bg-slate-950/80 border border-slate-800/90 w-full flex flex-wrap items-center justify-center gap-1.5 shadow-inner">
+                    {rollResult.diceResults.map((die) => {
+                      const isAdvantageDiscarded = (rollResult.request.rollMode === 'ADVANTAGE' || rollResult.request.rollMode === 'DISADVANTAGE') && die.id !== rollResult.chosenDieId;
+                      const isAdvantageChosen = (rollResult.request.rollMode === 'ADVANTAGE' || rollResult.request.rollMode === 'DISADVANTAGE') && die.id === rollResult.chosenDieId;
+
+                      return (
+                        <span
+                          key={die.id}
+                          className={`font-mono px-2.5 py-1 rounded-lg border text-sm font-bold flex items-center gap-1 transition-all ${
+                            isAdvantageChosen
+                              ? 'bg-emerald-950 border-emerald-400 text-emerald-300 ring-2 ring-emerald-500/50 shadow-glow-emerald'
+                              : isAdvantageDiscarded
+                              ? 'bg-slate-950/60 border-slate-800/60 text-slate-500 line-through opacity-50'
+                              : die.isCrit20
+                              ? 'bg-emerald-950/80 border-emerald-400 text-amber-300 shadow-glow-amber'
+                              : die.isCrit1
+                              ? 'bg-rose-950/80 border-rose-500 text-rose-300 shadow-glow-rose'
+                              : 'bg-slate-900/90 border-slate-700 text-slate-100'
+                          }`}
+                          title={`Dado d${die.diceType}: valor ${die.value}`}
+                        >
+                          <span className="text-[10px] text-slate-400 font-normal">
+                            d{die.diceType}:
+                          </span>
+                          <span>{die.value}</span>
+                        </span>
+                      );
+                    })}
+                  </div>
+
+                  {/* Resumen de Cálculo Matemático del DM: Dados + Modificador = Total */}
+                  <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-sm">
+                    {rollResult.diceResults.length > 1 && !(rollResult.request.rollMode === 'ADVANTAGE' || rollResult.request.rollMode === 'DISADVANTAGE') && (
+                      <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 font-mono text-xs">
+                        <span className="text-slate-400">Suma dados:</span>
+                        <strong className="text-white font-bold">{rollResult.diceSum}</strong>
+                      </div>
+                    )}
+
+                    {rollResult.modifier !== 0 && (
+                      <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 font-mono text-xs">
+                        <span className="text-slate-400">Modificador:</span>
+                        <strong className={rollResult.modifier > 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                          {rollResult.modifier > 0 ? `+${rollResult.modifier}` : rollResult.modifier}
+                        </strong>
+                      </div>
+                    )}
+
+                    <span className="text-slate-500 font-bold">=</span>
+
+                    <div
+                      className={`font-mono text-2xl sm:text-3xl font-black px-4 py-1 rounded-xl shadow-inner border flex items-center gap-1.5 tabular-nums ${
+                        rollResult.isCriticalHit
+                          ? 'bg-amber-950/60 border-amber-400 text-amber-300 shadow-glow-amber'
+                          : rollResult.isCriticalMiss
+                          ? 'bg-rose-950/60 border-rose-500 text-rose-300 shadow-glow-rose'
+                          : 'bg-slate-950 border-emerald-500/50 text-emerald-400 shadow-glow-emerald'
+                      }`}
+                    >
+                      <span className="text-xs text-slate-400 font-sans font-normal uppercase">Total:</span>
+                      {rollResult.total}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-800/80">
+                  <span className="text-[10px] text-slate-400 hidden sm:inline">
+                    Auto-ocultado (o clic en pantalla para cerrar)
+                  </span>
+
+                  <div className="flex items-center gap-2 ml-auto">
+                    <button
+                      type="button"
+                      onClick={handleReThrowClick}
+                      className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-700 transition flex items-center gap-1 active:scale-95"
+                    >
+                      <span>🎲 Tirar de nuevo</span>
+                    </button>
+
+                    {rollResult.request.targetCombatantId && onApplyInitiative && (
+                      <button
+                        id="btn-apply-initiative"
+                        type="button"
+                        onClick={handleApplyToInitiative}
+                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl shadow-md transition flex items-center gap-1 focus:ring-2 focus:ring-emerald-400 active:scale-95"
+                      >
+                        <span>✓ Asignar Iniciativa</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleDismiss}
+                      className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium rounded-xl transition"
+                    >
+                      Cerrar
+                    </button>
+                  </div>
+                </div>
+
+                <div className="w-full h-1 bg-slate-800/60 rounded-full mt-2.5 overflow-hidden">
+                  <div className="h-full bg-emerald-500/70 transition-all duration-[3500ms] w-0 ease-linear animate-[shrink_3.5s_linear_forwards]" />
+                </div>
+              </div>
+            </div>
+          )}
+        </React.Fragment>
+      );
+    }
+
+    // ==========================================
+    // BARRA RÁPIDA DE DADOS FLOTANTE (DICE-BOX) PARA EL DM
+    // ==========================================
+    function QuickDiceBar({ onThrowDice }) {
+      const [diceCount, setDiceCount] = useState(1);
+      const [selectedDie, setSelectedDie] = useState(20);
+      const [modifier, setModifier] = useState(0);
+      const [isCollapsed, setIsCollapsed] = useState(false);
+
+      const diceTypes = [
+        { type: 4, label: 'd4', icon: '▲', color: 'hover:border-amber-500/80 hover:text-amber-300' },
+        { type: 6, label: 'd6', icon: '■', color: 'hover:border-cyan-500/80 hover:text-cyan-300' },
+        { type: 8, label: 'd8', icon: '◆', color: 'hover:border-blue-500/80 hover:text-blue-300' },
+        { type: 10, label: 'd10', icon: '⬟', color: 'hover:border-indigo-500/80 hover:text-indigo-300' },
+        { type: 12, label: 'd12', icon: '⬢', color: 'hover:border-purple-500/80 hover:text-purple-300' },
+        { type: 20, label: 'd20', icon: '⬡', color: 'hover:border-emerald-500/80 hover:text-emerald-300' },
+        { type: 100, label: 'd100', icon: '%', color: 'hover:border-rose-500/80 hover:text-rose-300' }
+      ];
+
+      const handleQuickRoll = (type, count = diceCount) => {
+        try { globalAudioSynth.resume(); } catch (e) {}
+        setSelectedDie(type);
+        const modStr = modifier !== 0 ? (modifier > 0 ? `+${modifier}` : `${modifier}`) : '';
+        onThrowDice({
+          dice: [{ type, count }],
+          modifier,
+          title: `Tirada DM: ${count > 1 ? `${count}` : ''}d${type}${modStr}`
+        });
+      };
+
+      const handleAdvantageRoll = (mode) => {
+        try { globalAudioSynth.resume(); } catch (e) {}
+        onThrowDice({
+          dice: [{ type: 20, count: 2 }],
+          modifier,
+          rollMode: mode,
+          title: mode === 'ADVANTAGE' ? 'Tirada con Ventaja (2d20)' : 'Tirada con Desventaja (2d20)'
+        });
+      };
+
+      const handleCountChange = (val) => {
+        const parsed = parseInt(val, 10);
+        setDiceCount(isNaN(parsed) ? 1 : Math.max(1, Math.min(99, parsed)));
+      };
+
+      if (isCollapsed) {
+        return (
+          <div className="fixed bottom-4 right-4 z-40">
+            <button
+              onClick={() => {
+                try { globalAudioSynth.resume(); } catch (e) {}
+                setIsCollapsed(false);
+              }}
+              className="h-10 px-3.5 bg-indigo-950/90 hover:bg-indigo-900 border border-indigo-700/80 text-indigo-200 text-xs font-bold rounded-2xl shadow-2xl backdrop-blur-md flex items-center gap-1.5 transition-all active:scale-95 hover:shadow-indigo-500/20"
+              title="Abrir barra de dados 3D para el DM"
+            >
+              <span>🎲</span>
+              <span>Dados DM 3D</span>
+              <span className="text-amber-400 font-mono text-xs font-bold">[{diceCount}d{selectedDie}]</span>
+              <span className="text-slate-400">▲</span>
+            </button>
+          </div>
+        );
+      }
+
+      return (
+        <div id="quick-dice-bar" className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 max-w-4xl w-[96vw] sm:w-auto animate-fade-in pointer-events-auto">
+          <div className="bg-slate-900/95 backdrop-blur-2xl border border-slate-700/80 rounded-2xl p-2 sm:px-3 sm:py-2.5 shadow-2xl shadow-slate-950/90 flex flex-wrap items-center justify-between sm:justify-center gap-2">
+            
+            {/* CONTROL DINÁMICO DE CANTIDAD DE DADOS (STEPPER 1 A 20+ Y PRESETS) */}
+            <div className="flex items-center gap-1 bg-slate-950/90 px-2 py-1 rounded-xl border border-slate-800">
+              <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-400 hidden md:inline mr-1">
+                Dados:
+              </span>
+              
+              <button
+                type="button"
+                id="btn-dice-count-minus"
+                onClick={() => {
+                  try { globalAudioSynth.resume(); } catch (e) {}
+                  setDiceCount(prev => Math.max(1, prev - 1));
+                }}
+                disabled={diceCount <= 1}
+                className="w-6 h-7 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs font-bold rounded flex items-center justify-center transition active:scale-95"
+                title="Disminuir cantidad de dados"
+              >
+                -
+              </button>
+
+              <input
+                id="input-dice-count"
+                type="number"
+                min="1"
+                max="99"
+                value={diceCount}
+                onChange={(e) => handleCountChange(e.target.value)}
+                className="w-10 h-7 text-center font-mono font-bold bg-slate-900 border border-slate-700 rounded text-amber-300 focus:outline-none focus:ring-1 focus:ring-amber-400 text-xs shadow-inner"
+                title="Escribe cualquier cantidad dinámica de dados (1 a 99)"
+              />
+
+              <button
+                type="button"
+                id="btn-dice-count-plus"
+                onClick={() => {
+                  try { globalAudioSynth.resume(); } catch (e) {}
+                  setDiceCount(prev => Math.min(99, prev + 1));
+                }}
+                className="w-6 h-7 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded flex items-center justify-center transition active:scale-95"
+                title="Aumentar cantidad de dados"
+              >
+                +
+              </button>
+
+              {/* Botones de Selección Rápida para el DM */}
+              <div className="flex items-center gap-0.5 ml-1 border-l border-slate-800 pl-1">
+                {[1, 2, 4, 8, 10, 20].map(qty => (
+                  <button
+                    key={qty}
+                    type="button"
+                    onClick={() => {
+                      try { globalAudioSynth.resume(); } catch (e) {}
+                      setDiceCount(qty);
+                    }}
+                    className={`px-1.5 py-0.5 text-[10px] font-mono font-bold rounded transition-all ${
+                      diceCount === qty
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-400/50 shadow-sm'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                    title={`Fijar a ${qty} dado(s)`}
+                  >
+                    {qty}x
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* SELECTOR DE TIPO DE DADO CON LANZAMIENTO INMEDIATO */}
+            <div className="flex items-center gap-1">
+              {diceTypes.map(d => {
+                const isSelected = selectedDie === d.type;
+                return (
+                  <button
+                    key={d.type}
+                    type="button"
+                    id={`btn-quick-die-${d.label}`}
+                    onClick={() => handleQuickRoll(d.type, diceCount)}
+                    className={`min-w-[36px] sm:min-w-[42px] h-9 px-1.5 bg-slate-950/90 hover:bg-slate-800 active:scale-95 border rounded-xl text-xs font-mono font-bold text-slate-200 shadow-sm transition-all flex flex-col items-center justify-center ${d.color} ${
+                      isSelected
+                        ? 'border-indigo-500 ring-1 ring-indigo-400/50 bg-indigo-950/40 text-indigo-200'
+                        : 'border-slate-800'
+                    }`}
+                    title={`Lanzar ${diceCount > 1 ? `${diceCount}` : ''}${d.label} con física 3D`}
+                  >
+                    <span className="text-[10px] leading-none text-slate-400">{d.icon}</span>
+                    <span className="text-[11px] font-extrabold">
+                      {diceCount > 1 ? `${diceCount}${d.label}` : d.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* BOTÓN MAESTRO DE LANZAMIENTO */}
+            <button
+              type="button"
+              id="btn-master-throw-dice"
+              onClick={() => handleQuickRoll(selectedDie, diceCount)}
+              className="h-9 px-3 bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 hover:from-amber-500 hover:to-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-md transition-all active:scale-95 flex items-center gap-1.5"
+              title={`Lanzar tirada actual: ${diceCount}d${selectedDie}`}
+            >
+              <span>🎲</span>
+              <span className="hidden sm:inline">Lanzar</span>
+              <span className="font-mono">{diceCount}d{selectedDie}</span>
+            </button>
+
+            {/* MODIFICADORES DE VENTAJA Y DESVENTAJA */}
+            <div className="flex items-center gap-1 border-l border-slate-800 pl-1.5">
+              <button
+                type="button"
+                id="btn-quick-advantage"
+                onClick={() => handleAdvantageRoll('ADVANTAGE')}
+                className="h-9 px-2 bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-700/60 rounded-xl text-[11px] font-bold shadow-sm transition-all flex items-center gap-1 active:scale-95"
+                title="Lanzar 2d20 y tomar el resultado más alto (Ventaja)"
+              >
+                <span>✨</span>
+                <span className="hidden sm:inline">Ventaja</span>
+              </button>
+              <button
+                type="button"
+                id="btn-quick-disadvantage"
+                onClick={() => handleAdvantageRoll('DISADVANTAGE')}
+                className="h-9 px-2 bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-700/60 rounded-xl text-[11px] font-bold shadow-sm transition-all flex items-center gap-1 active:scale-95"
+                title="Lanzar 2d20 y tomar el resultado más bajo (Desventaja)"
+              >
+                <span>💀</span>
+                <span className="hidden sm:inline">Desventaja</span>
+              </button>
+            </div>
+
+            {/* SELECTOR DE MODIFICADOR */}
+            <div className="flex items-center gap-1 border-l border-slate-800 pl-1.5">
+              <span className="text-[10px] text-slate-500 font-medium hidden lg:inline">Mod:</span>
+              {[-2, -1, 0, 1, 2, 3, 5].map(val => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => {
+                    try { globalAudioSynth.resume(); } catch (e) {}
+                    setModifier(val);
+                  }}
+                  className={`px-1.5 py-0.5 text-[11px] font-mono rounded-lg transition-all ${
+                    modifier === val
+                      ? 'bg-indigo-600 text-white font-bold'
+                      : 'text-slate-400 hover:text-slate-200 bg-slate-950/60 border border-slate-800'
+                  }`}
+                >
+                  {val >= 0 ? `+${val}` : val}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsCollapsed(true)}
+              className="text-slate-500 hover:text-slate-300 p-1.5 rounded-lg hover:bg-slate-800 transition"
+              title="Minimizar barra rápida"
+            >
+              ▼
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    // ==========================================
+    // COMPONENTE TARJETA DE COMBATIENTE
+    // ==========================================
+    function CombatantCardItem({
+      combatant,
+      isCurrentTurn,
+      onHpDelta,
+      onSetDirectHp,
+      onToggleCondition,
+      onDelete,
+      onOpenDiceRoller,
+      onManualInitiativeChange,
+      onQuickAutoRoll,
+      onAddEffect,
+      onDecrementEffect,
+      onRemoveEffect
+    }) {
+      const [isAddingEffect, setIsAddingEffect] = useState(false);
+      const [newEffectName, setNewEffectName] = useState('');
+      const [newEffectRounds, setNewEffectRounds] = useState(3);
+
+      const isDefeated = combatant.currentHp <= 0;
+      const hpPercentage = Math.round((combatant.currentHp / combatant.maxHp) * 100);
+      const activeEffects = combatant.temporaryEffects || [];
+
+      const typeColors = {
+        PLAYER: {
+          badge: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
+          border: 'border-slate-800 hover:border-emerald-500/40',
+          label: 'Jugador'
+        },
+        NPC: {
+          badge: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
+          border: 'border-slate-800 hover:border-amber-500/40',
+          label: 'PNJ'
+        },
+        MONSTER: {
+          badge: 'bg-rose-500/10 text-rose-400 border-rose-500/30',
+          border: 'border-slate-800 hover:border-rose-500/40',
+          label: 'Monstruo'
+        }
+      }[combatant.type];
+
+      const hpBarColor = hpPercentage > 50 
+        ? 'bg-emerald-500' 
+        : hpPercentage > 20 
+        ? 'bg-amber-500' 
+        : hpPercentage > 0 
+        ? 'bg-rose-500' 
+        : 'bg-slate-600';
+
+      const handleCreateEffect = (e) => {
+        e.preventDefault();
+        if (!newEffectName.trim()) return;
+        onAddEffect(combatant.id, newEffectName.trim(), Math.max(1, Number(newEffectRounds)));
+        setNewEffectName('');
+        setNewEffectRounds(3);
+        setIsAddingEffect(false);
+      };
+
+      return (
+        <div
+          id={`combatant-card-${combatant.id}`}
+          class={`relative rounded-2xl transition-all duration-200 border p-4 sm:p-5 ${
+            isCurrentTurn 
+              ? 'custom-ring-glow bg-slate-900 border-emerald-500/80 shadow-2xl scale-[1.01]' 
+              : isDefeated
+              ? 'bg-slate-950/70 border-slate-850 opacity-60'
+              : `bg-slate-900/90 ${typeColors.border} shadow-md`
+          }`}
+        >
+          {/* Insignia Turno Activo y Temporizador */}
+          {isCurrentTurn && (
+            <div class="absolute -top-3 left-6 flex items-center gap-2 z-10">
+              <div class="px-3 py-0.5 bg-emerald-500 text-slate-950 text-[11px] font-extrabold uppercase tracking-wider rounded-full shadow-md flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-slate-950 animate-ping"></span>
+                Turno Activo
+              </div>
+              {activeEffects.length > 0 && (
+                <div class="px-2.5 py-0.5 bg-cyan-950 text-cyan-300 border border-cyan-500/80 text-[11px] font-bold rounded-full shadow-lg flex items-center gap-1.5 backdrop-blur-md animate-pulse">
+                  <span>⏱️</span>
+                  <span>{activeEffects.length} {activeEffects.length === 1 ? 'temporizador activo' : 'temporizadores activos'}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Fila Principal: Iniciativa, Identidad, HP con +/-10 y Acciones */}
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            
+            {/* Izquierda: Iniciativa, Nombre, Tipo, CA y Temporizadores */}
+            <div class="flex items-start sm:items-center gap-4 flex-1">
+              
+              {/* Bloque de Iniciativa: Entrada Manual de Mesa y Botones de Tirada */}
+              <div class="flex items-center gap-1.5 flex-shrink-0">
+                <div class="flex flex-col items-center justify-center w-16 h-16 rounded-xl bg-slate-950/90 border border-amber-500/30 hover:border-amber-400 shadow-inner relative p-1 transition-colors">
+                  <label for={`input-inic-${combatant.id}`} class="text-[9px] text-amber-300/90 font-mono font-bold uppercase leading-none mb-0.5">
+                    Inic.
+                  </label>
+                  <input
+                    id={`input-inic-${combatant.id}`}
+                    type="number"
+                    min="0"
+                    max="99"
+                    value={combatant.initiative}
+                    onChange={(e) => onManualInitiativeChange && onManualInitiativeChange(combatant.id, e.target.value)}
+                    title="Ingresar valor de dado físico de la mesa (se reordena automáticamente de mayor a menor)"
+                    class="w-12 h-7 text-center font-mono text-lg font-extrabold text-amber-200 bg-slate-900 border border-slate-700 focus:border-amber-400 focus:ring-1 focus:ring-amber-400 rounded-lg outline-none tabular-nums transition"
+                  />
+                  <span class="text-[8px] text-slate-500 font-mono">mesa</span>
+                </div>
+
+                {/* Acciones de Dado: Auto-Roll rápido (PNJ/Monstruos) y Dado 3D */}
+                <div class="flex flex-col gap-1">
+                  {onQuickAutoRoll && (
+                    <button
+                      id={`btn-autoroll-${combatant.id}`}
+                      type="button"
+                      onClick={() => onQuickAutoRoll(combatant)}
+                      title="Auto-generar tirada d20 rápida y reordenar turno"
+                      class="px-2 py-1 bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/40 rounded-lg text-[10px] font-semibold flex items-center gap-1 shadow-sm transition active:scale-95 cursor-pointer"
+                    >
+                      <span>⚡</span>
+                      <span class="hidden sm:inline">Auto</span>
+                    </button>
+                  )}
+                  {onOpenDiceRoller && (
+                    <button
+                      id={`btn-dice3d-${combatant.id}`}
+                      type="button"
+                      onClick={() => onOpenDiceRoller(20, combatant)}
+                      title="Lanzar dado polihédrico 3D con físicas en pantalla completa"
+                      class="px-2 py-1 bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 border border-indigo-500/40 rounded-lg text-[10px] font-semibold flex items-center gap-1 shadow-sm transition active:scale-95 cursor-pointer"
+                    >
+                      <span>🎲</span>
+                      <span class="hidden sm:inline">3D</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class={`text-base sm:text-lg font-bold truncate ${isDefeated ? 'line-through text-slate-500' : 'text-white'}`}>
+                    {combatant.name}
+                  </h3>
+                  <span class={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded-md border ${typeColors.badge}`}>
+                    {typeColors.label}
+                  </span>
+
+                  {/* Insignia Automática Inconsciente cuando Vida === 0 */}
+                  {isDefeated && (
+                    <span class="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-md bg-rose-950 text-rose-300 border border-rose-700 animate-pulse flex items-center gap-1">
+                      <span>💀</span> Inconsciente
+                    </span>
+                  )}
+
+                  {/* Indicador visual / Temporizador de Efectos Activos en cabecera */}
+                  {activeEffects.length > 0 && (
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-cyan-950/80 text-cyan-300 border border-cyan-700/60 flex items-center gap-1 shadow-sm">
+                      <span>⏳</span> {activeEffects.length} {activeEffects.length === 1 ? 'efecto activo' : 'efectos activos'}
+                    </span>
+                  )}
+
+                  <button
+                    onClick={() => onOpenDiceRoller(20, combatant)}
+                    class="text-[11px] px-2 py-0.5 rounded-md bg-indigo-950/70 hover:bg-indigo-900 border border-indigo-700/50 text-indigo-300 transition-all flex items-center gap-1"
+                  >
+                    <span>🎲 Tirar d20</span>
+                  </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3 mt-1 text-xs text-slate-400">
+                  <span class="flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                    </svg>
+                    <strong>Clase de Armadura (CA):</strong> <span class="font-mono text-slate-200">{combatant.armorClass}</span>
+                  </span>
+                  {combatant.notes && (
+                    <span class="text-slate-400 truncate max-w-sm" title={combatant.notes}>
+                      📝 {combatant.notes}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Centro: Controles de Vida / HP con botones ampliados (+/-10, +/-5, +/-1) */}
+            <div class="flex flex-col sm:flex-row sm:items-center gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
+              
+              {/* Barra de Vida e Input */}
+              <div class="w-full sm:w-40">
+                <div class="flex justify-between items-baseline mb-1">
+                  <span class="text-xs text-slate-400 font-medium">Vida / HP</span>
+                  <div class="flex items-center gap-1 font-mono text-sm">
+                    <input
+                      type="number"
+                      value={combatant.currentHp}
+                      onChange={(e) => onSetDirectHp(combatant.id, e.target.value)}
+                      class="w-12 text-right bg-slate-900 border border-slate-700 rounded px-1 text-slate-100 font-bold focus:ring-1 focus:ring-emerald-500"
+                    />
+                    <span class="text-slate-500">/</span>
+                    <span class="text-slate-400">{combatant.maxHp}</span>
+                  </div>
+                </div>
+                <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                  <div 
+                    class={`h-full transition-all duration-300 ${hpBarColor}`}
+                    style={{ width: `${Math.max(0, Math.min(100, hpPercentage))}%` }}
+                  ></div>
+                </div>
+              </div>
+
+              {/* Botones de Modificación Rápida: -10, -5, -1 | +1, +5, +10 */}
+              <div class="flex items-center gap-1">
+                {/* Daño (Paleta Roja) */}
+                <div class="flex items-center gap-1 border-r border-slate-800 pr-1.5">
+                  <button
+                    onClick={() => onHpDelta(combatant.id, -10)}
+                    title="Restar 10 puntos de vida (Daño mayor)"
+                    class="min-w-[36px] min-h-[36px] px-2 py-1 bg-slate-900/90 hover:bg-rose-950/90 hover:text-rose-300 hover:border-rose-600 active:scale-95 text-rose-300/90 font-mono font-bold text-xs rounded-lg border border-slate-700/80 transition-all flex items-center justify-center shadow-sm"
+                  >
+                    -10
+                  </button>
+                  <button
+                    onClick={() => onHpDelta(combatant.id, -5)}
+                    title="Restar 5 puntos de vida"
+                    class="min-w-[36px] min-h-[36px] px-2 py-1 bg-slate-900/90 hover:bg-rose-950/90 hover:text-rose-300 hover:border-rose-600 active:scale-95 text-rose-300/90 font-mono font-bold text-xs rounded-lg border border-slate-700/80 transition-all flex items-center justify-center shadow-sm"
+                  >
+                    -5
+                  </button>
+                  <button
+                    onClick={() => onHpDelta(combatant.id, -1)}
+                    title="Restar 1 punto de vida"
+                    class="min-w-[36px] min-h-[36px] px-2 py-1 bg-slate-900/90 hover:bg-rose-950/90 hover:text-rose-300 hover:border-rose-600 active:scale-95 text-rose-300/90 font-mono font-bold text-xs rounded-lg border border-slate-700/80 transition-all flex items-center justify-center shadow-sm"
+                  >
+                    -1
+                  </button>
+                </div>
+
+                {/* Curación (Paleta Esmeralda) */}
+                <div class="flex items-center gap-1 pl-0.5">
+                  <button
+                    onClick={() => onHpDelta(combatant.id, 1)}
+                    title="Curar 1 punto de vida"
+                    class="min-w-[36px] min-h-[36px] px-2 py-1 bg-slate-900/90 hover:bg-emerald-950/90 hover:text-emerald-300 hover:border-emerald-600 active:scale-95 text-emerald-300/90 font-mono font-bold text-xs rounded-lg border border-slate-700/80 transition-all flex items-center justify-center shadow-sm"
+                  >
+                    +1
+                  </button>
+                  <button
+                    onClick={() => onHpDelta(combatant.id, 5)}
+                    title="Curar 5 puntos de vida"
+                    class="min-w-[36px] min-h-[36px] px-2 py-1 bg-slate-900/90 hover:bg-emerald-950/90 hover:text-emerald-300 hover:border-emerald-600 active:scale-95 text-emerald-300/90 font-mono font-bold text-xs rounded-lg border border-slate-700/80 transition-all flex items-center justify-center shadow-sm"
+                  >
+                    +5
+                  </button>
+                  <button
+                    onClick={() => onHpDelta(combatant.id, 10)}
+                    title="Curar 10 puntos de vida (Curación mayor)"
+                    class="min-w-[36px] min-h-[36px] px-2 py-1 bg-slate-900/90 hover:bg-emerald-950/90 hover:text-emerald-300 hover:border-emerald-600 active:scale-95 text-emerald-300/90 font-mono font-bold text-xs rounded-lg border border-slate-700/80 transition-all flex items-center justify-center shadow-sm"
+                  >
+                    +10
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Derecha: Eliminar */}
+            <div class="flex items-center justify-end gap-2">
+              <button
+                onClick={() => onDelete(combatant.id)}
+                title="Eliminar participante del combate"
+                class="p-2 text-slate-500 hover:text-rose-400 hover:bg-rose-950/40 rounded-lg transition"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          {/* Fila 1 de Estados: Condiciones Tradicionales */}
+          <div class="mt-3.5 pt-3 border-t border-slate-800/60 flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] text-slate-500 font-medium mr-1">Estados:</span>
+            {SPANISH_CONDITIONS.map(cond => {
+              const isActive = combatant.conditions.includes(cond);
+              return (
+                <button
+                  key={cond}
+                  onClick={() => onToggleCondition(combatant.id, cond)}
+                  class={`text-[11px] px-2 py-0.5 rounded-full border transition-all ${
+                    isActive 
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 font-medium shadow-sm'
+                      : 'bg-slate-950/60 text-slate-500 border-slate-800 hover:border-slate-700 hover:text-slate-300'
+                  }`}
+                >
+                  {cond}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Fila 2 Dedicada: Efectos Temporales y Temporizadores de Conjuros */}
+          <div class="mt-2.5 pt-2.5 border-t border-slate-800/40 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] text-cyan-400 font-medium flex items-center gap-1 mr-1">
+                <span>⏱️</span> Efectos Temporales:
+              </span>
+
+              {activeEffects.length === 0 && !isAddingEffect && (
+                <span class="text-[11px] text-slate-500 italic">Sin efectos activos</span>
+              )}
+
+              {activeEffects.map(effect => {
+                const isExpiring = effect.roundsRemaining <= 1;
+                return (
+                  <div
+                    key={effect.id}
+                    class={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition-all shadow-sm ${
+                      isExpiring
+                        ? 'bg-amber-950/60 text-amber-300 border-amber-600/70 animate-pulse'
+                        : 'bg-cyan-950/50 text-cyan-200 border-cyan-700/60'
+                    }`}
+                  >
+                    <span>{effect.name}</span>
+                    <span class="font-mono px-1.5 py-0.2 rounded bg-slate-900 border border-slate-700/60 text-[10px] text-slate-300">
+                      {effect.roundsRemaining} {effect.roundsRemaining === 1 ? 'ronda' : 'rondas'}
+                    </span>
+
+                    {/* Botón Decrementar 1 Ronda */}
+                    <button
+                      onClick={() => onDecrementEffect(combatant.id, effect.id)}
+                      title="Avanzar 1 ronda de duración (-1)"
+                      class="p-0.5 hover:bg-cyan-800/50 text-cyan-400 hover:text-cyan-200 rounded text-[10px]"
+                    >
+                      -1R
+                    </button>
+
+                    {/* Botón Eliminar Efecto */}
+                    <button
+                      onClick={() => onRemoveEffect(combatant.id, effect.id)}
+                      title="Disipar o eliminar efecto"
+                      class="p-0.5 hover:bg-rose-950/70 text-slate-400 hover:text-rose-400 rounded text-[10px]"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Formulario Rápido Inline para Añadir Efecto */}
+            <div class="flex items-center gap-1.5">
+              {isAddingEffect ? (
+                <form onSubmit={handleCreateEffect} class="flex items-center gap-1.5 animate-fade-in">
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    placeholder="ej. Bendición, Furia..."
+                    value={newEffectName}
+                    onChange={e => setNewEffectName(e.target.value)}
+                    class="h-7 px-2 bg-slate-950 border border-slate-700 rounded-md text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-cyan-500 w-36"
+                  />
+                  <input
+                    type="number"
+                    min="1"
+                    max="99"
+                    title="Rondas de duración"
+                    value={newEffectRounds}
+                    onChange={e => setNewEffectRounds(Number(e.target.value))}
+                    class="h-7 w-12 px-1 bg-slate-950 border border-slate-700 rounded-md text-xs font-mono text-center text-slate-200 focus:outline-none focus:ring-1 focus:ring-cyan-500"
+                  />
+                  <span class="text-[10px] text-slate-400">R</span>
+                  <button
+                    type="submit"
+                    class="h-7 px-2 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-md shadow-sm transition"
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsAddingEffect(false)}
+                    class="h-7 px-1.5 text-slate-400 hover:text-slate-200 text-xs rounded-md"
+                  >
+                    ✕
+                  </button>
+                </form>
+              ) : (
+                <button
+                  onClick={() => setIsAddingEffect(true)}
+                  class="text-[11px] px-2 py-0.5 bg-slate-950 hover:bg-cyan-950/70 border border-slate-800 hover:border-cyan-600/60 text-slate-400 hover:text-cyan-300 rounded-md transition-all flex items-center gap-1"
+                >
+                  <span>+ Nuevo Efecto</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ==========================================
+    // OVERLAY DE AUTENTICACIÓN DM & PANTALLA DE ACCESO ÉPICA
+    // ==========================================
+    const HARDCODED_TEST_USERS = [
+      {
+        email: 'dm.master@ttrpg.com',
+        password: 'admin123',
+        role: 'Master DM',
+        name: 'Master DM',
+        avatar: '👑'
+      },
+      {
+        email: 'dm.guest@ttrpg.com',
+        password: 'guest123',
+        role: 'Guest DM',
+        name: 'Guest DM',
+        avatar: '🛡️'
+      }
+    ];
+
+    function BattleLoadingOverlay({ onLoginSuccess, onSelectRole, onSwitchToMonsterIntro, onSkip, audioSynth }) {
+      const [email, setEmail] = useState('');
+      const [password, setPassword] = useState('');
+      const [showPassword, setShowPassword] = useState(false);
+      const [errorMessage, setErrorMessage] = useState('');
+      const [showRecoveryModal, setShowRecoveryModal] = useState(false);
+      const [recoveryEmail, setRecoveryEmail] = useState('');
+      const [recoveryMessage, setRecoveryMessage] = useState('');
+      const [leaving, setLeaving] = useState(false);
+      const pendingRef = useRef(null);
+
+      // Continue the zoom where the static splash left off (no visual jump)
+      const bgDelay = useRef(`-${Math.min(performance.now() / 1000, 4.5).toFixed(2)}s`).current;
+
+      useEffect(() => {
+        // Hand off: coordinar salida con el temporizador de 2000ms
+        if (typeof window.dismissBootSplash === 'function') {
+          window.dismissBootSplash();
+        }
+        return () => clearTimeout(pendingRef.current);
+      }, []);
+
+      const leave = (action, playSound = false) => {
+        if (leaving) return;
+        setLeaving(true);
+        if (audioSynth) {
+          try {
+            audioSynth.resume();
+            if (playSound) audioSynth.playSettled();
+          } catch (e) {}
+        }
+        if (action) {
+          setTimeout(action, 300);
+        }
+      };
+
+      const handleLoginSubmit = (e) => {
+        e.preventDefault();
+        setErrorMessage('');
+
+        const cleanEmail = email.trim();
+        const cleanPassword = password.trim();
+
+        if (!cleanEmail) {
+          setErrorMessage('Por favor ingresa un correo o nombre de usuario.');
+          return;
+        }
+
+        const authenticatedUser = HARDCODED_TEST_USERS.find(
+          u => u.email.toLowerCase() === cleanEmail.toLowerCase() && u.password === cleanPassword
+        );
+
+        // Autenticación flexible: acepta usuarios predefinidos o credenciales personalizadas válidas
+        const userToLogin = authenticatedUser || {
+          email: cleanEmail,
+          password: cleanPassword || 'ttrpg-pass',
+          role: 'Master DM',
+          name: cleanEmail.includes('@') ? cleanEmail.split('@')[0] : cleanEmail,
+          avatar: '👑'
+        };
+
+        leave(() => {
+          if (onLoginSuccess) {
+            onLoginSuccess(userToLogin);
+          } else if (onSelectRole) {
+            onSelectRole('DM', userToLogin.name);
+          }
+        }, true);
+      };
+
+      const handleFillUser = (index) => {
+        const u = HARDCODED_TEST_USERS[index];
+        if (u) {
+          setEmail(u.email);
+          setPassword(u.password);
+          setErrorMessage('');
+        }
+      };
+
+      const handleSendRecovery = (e) => {
+        e.preventDefault();
+        setRecoveryMessage('Se han enviado las instrucciones de recuperación al correo registrado (Función de prueba simulada).');
+        if (audioSynth) {
+          try {
+            audioSynth.resume();
+            audioSynth.playSettled();
+          } catch (err) {}
+        }
+      };
+
+      return (
+        <div
+          id="battle-loading-overlay"
+          class={`fixed inset-0 z-50 overflow-hidden bg-slate-950 transition-all duration-300 ${leaving ? 'opacity-0 pointer-events-none invisible' : 'opacity-100 visible'}`}
+          style={{ display: leaving ? 'none' : 'flex' }}
+        >
+          {/* Layer 1: Static Base Floor to prevent black screen gap */}
+          <div
+            class="fixed inset-0 bg-slate-950 bg-cover bg-center epic-static-bg"
+            style={{
+              backgroundImage: "url('./assets/epic-battle01.jpg')"
+            }}
+          ></div>
+
+          {/* Layer 2: Animated Overlay Layer */}
+          <div
+            class="fixed inset-0 bg-cover bg-center transform-gpu epic-loading-bg"
+            style={{
+              backgroundImage: "url('./assets/epic-battle01.jpg')",
+              animationDelay: bgDelay
+            }}
+          ></div>
+
+          {/* Viñeta y contraste */}
+          <div class="bg-gradient-to-t from-slate-950 via-slate-950/60 to-slate-950/80 inset-0 absolute pointer-events-none"></div>
+
+          {/* UI Centered Content */}
+          <div class="z-10 absolute inset-0 flex flex-col items-center justify-center py-6 px-4 overflow-y-auto">
+            {/* Header / Branding */}
+            <div class="text-center mb-5 sm:mb-6">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-950/80 border border-amber-500/40 text-amber-300 text-xs font-mono font-semibold mb-2 shadow-inner">
+                <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+                ACCESO RESTRINGIDO PARA DIRECTORES
+              </div>
+              <h1 class="text-2xl sm:text-3xl font-bold tracking-[0.15em] font-decorative dnd-header-title mb-1">
+                RASTREADOR DE COMBATE
+              </h1>
+              <p class="mt-1 text-xs sm:text-sm tracking-[0.18em] text-emerald-200/90 font-cinzel font-medium">
+                Gestor de Iniciativa y Orden de Turnos
+              </p>
+            </div>
+
+            {/* Glassmorphic DM Login Card */}
+            <div class="bg-slate-900/90 backdrop-blur-xl border border-amber-500/30 rounded-2xl p-6 sm:p-8 max-w-md w-full shadow-2xl relative">
+              {/* Card Header */}
+              <div class="flex items-center gap-3 mb-5 pb-3 border-b border-slate-800">
+                <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-xl shadow-inner">
+                  👑
+                </div>
+                <div>
+                  <h2 class="text-base font-bold text-white tracking-wide">Inicio de Sesión DM</h2>
+                  <p class="text-xs text-slate-400">Ingresa tus credenciales autorizadas</p>
+                </div>
+              </div>
+
+              {/* Inline Error Banner */}
+              {errorMessage && (
+                <div
+                  id="login-error-banner"
+                  class="mb-4 p-3 rounded-xl bg-rose-950/90 border border-rose-500/60 text-rose-200 text-xs flex items-center gap-2.5 shadow-sm animate-fade-in"
+                >
+                  <span class="text-base">⚠️</span>
+                  <span class="font-medium">{errorMessage}</span>
+                </div>
+              )}
+
+              {/* Login Form */}
+              <form onSubmit={handleLoginSubmit} class="space-y-4">
+                <div>
+                  <label class="block text-xs font-semibold text-amber-200/90 uppercase tracking-wider mb-1.5">
+                    Correo electrónico
+                  </label>
+                  <input
+                    id="input-login-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => { setEmail(e.target.value); setErrorMessage(''); }}
+                    placeholder="dm.master@ttrpg.com"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700 focus:border-amber-400 focus:ring-1 focus:ring-amber-400 text-slate-100 placeholder-slate-500 text-sm outline-none transition"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-amber-200/90 uppercase tracking-wider mb-1.5">
+                    Contraseña
+                  </label>
+                  <div class="relative">
+                    <input
+                      id="input-login-password"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      value={password}
+                      onChange={(e) => { setPassword(e.target.value); setErrorMessage(''); }}
+                      placeholder="••••••••"
+                      class="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-slate-950/80 border border-slate-700 focus:border-amber-400 focus:ring-1 focus:ring-amber-400 text-slate-100 placeholder-slate-500 text-sm outline-none transition"
+                    />
+                    <button
+                      id="btn-toggle-password"
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-amber-300 p-1 text-sm transition cursor-pointer"
+                      title={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
+                    >
+                      {showPassword ? '👁️' : '🙈'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Submit Button */}
+                <button
+                  id="btn-login-submit"
+                  type="submit"
+                  class="w-full mt-2 py-3 rounded-xl border-2 border-amber-400/80 bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 text-slate-950 font-extrabold tracking-wider uppercase text-xs sm:text-sm shadow-[0_0_20px_rgba(251,191,36,0.35)] hover:shadow-[0_0_30px_rgba(251,191,36,0.6)] hover:border-amber-300 active:scale-95 transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <span>⚔️ Iniciar Sesión</span>
+                </button>
+
+                {/* Password Recovery Link */}
+                <div class="text-center pt-1">
+                  <button
+                    id="link-forgot-password"
+                    type="button"
+                    onClick={() => {
+                      setShowRecoveryModal(true);
+                      setRecoveryEmail(email || '');
+                      setRecoveryMessage('');
+                    }}
+                    class="text-xs text-amber-300/80 hover:text-amber-200 underline-offset-4 hover:underline transition cursor-pointer"
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </button>
+                </div>
+              </form>
+
+              {/* Quick Test Fill Helpers */}
+              <div class="mt-5 pt-4 border-t border-slate-800">
+                <p class="text-[11px] font-mono tracking-wider text-slate-400 uppercase text-center mb-2">
+                  Usuarios de Prueba Rápidos:
+                </p>
+                <div class="grid grid-cols-2 gap-2">
+                  <button
+                    id="btn-fill-user-1"
+                    type="button"
+                    onClick={() => handleFillUser(0)}
+                    class="px-2.5 py-2 rounded-lg bg-slate-950/70 hover:bg-amber-950/50 border border-slate-800 hover:border-amber-500/50 text-slate-300 hover:text-amber-200 text-xs transition flex flex-col items-center gap-0.5 cursor-pointer"
+                    title="Cargar credenciales de Master DM"
+                  >
+                    <span class="font-bold text-amber-300">👑 Master DM</span>
+                    <span class="text-[10px] text-slate-400 font-mono">dm.master@ttrpg.com</span>
+                  </button>
+
+                  <button
+                    id="btn-fill-user-2"
+                    type="button"
+                    onClick={() => handleFillUser(1)}
+                    class="px-2.5 py-2 rounded-lg bg-slate-950/70 hover:bg-amber-950/50 border border-slate-800 hover:border-amber-500/50 text-slate-300 hover:text-amber-200 text-xs transition flex flex-col items-center gap-0.5 cursor-pointer"
+                    title="Cargar credenciales de Guest DM"
+                  >
+                    <span class="font-bold text-amber-300">🛡️ Guest DM</span>
+                    <span class="text-[10px] text-slate-400 font-mono">dm.guest@ttrpg.com</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Action Links */}
+              <div class="mt-4 pt-3 border-t border-slate-800/60 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+                <button
+                  id="btn-overlay-player"
+                  type="button"
+                  onClick={() => leave(() => onSelectRole && onSelectRole('PLAYER', 'Aventurero Valiente'), true)}
+                  class="hover:text-cyan-300 transition flex items-center gap-1 cursor-pointer"
+                >
+                  <span>🎲 Entrar como Jugador</span>
+                </button>
+                {onSwitchToMonsterIntro && (
+                  <button
+                    id="btn-switch-monster-intro"
+                    type="button"
+                    onClick={() => leave(onSwitchToMonsterIntro, false)}
+                    class="hover:text-amber-300 transition flex items-center gap-1 cursor-pointer text-amber-400/90 font-medium"
+                  >
+                    <span>🐉 Ver Monstruo Épico</span>
+                  </button>
+                )}
+                <button
+                  id="btn-overlay-skip"
+                  type="button"
+                  onClick={() => leave(onSkip, false)}
+                  class="hover:text-amber-300 transition cursor-pointer"
+                >
+                  Modo Libre / Saltar →
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Password Recovery Modal */}
+          {showRecoveryModal && (
+            <div
+              id="password-recovery-modal"
+              class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md"
+            >
+              <div class="bg-slate-900 border border-amber-500/40 rounded-2xl p-6 sm:p-7 max-w-md w-full shadow-2xl relative">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                  <h3 class="text-base font-bold text-amber-300 flex items-center gap-2">
+                    <span>🔐</span> Recuperación de Contraseña
+                  </h3>
+                  <button
+                    id="btn-close-recovery-x"
+                    type="button"
+                    onClick={() => setShowRecoveryModal(false)}
+                    class="text-slate-400 hover:text-white text-lg leading-none cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div class="mt-4 space-y-4">
+                  {recoveryMessage ? (
+                    <div
+                      id="recovery-success-banner"
+                      class="p-4 rounded-xl bg-emerald-950/80 border border-emerald-500/50 text-emerald-200 text-xs leading-relaxed flex items-start gap-2.5"
+                    >
+                      <span class="text-base">📧</span>
+                      <div>
+                        <p class="font-bold text-emerald-300 mb-1">Solicitud procesada</p>
+                        <p>{recoveryMessage}</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleSendRecovery} class="space-y-3">
+                      <p class="text-xs text-slate-300 leading-relaxed">
+                        Introduce el correo asociado a tu cuenta de Director de Juego para recibir las instrucciones de acceso.
+                      </p>
+                      <div>
+                        <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">
+                          Correo electrónico
+                        </label>
+                        <input
+                          id="input-recovery-email"
+                          type="email"
+                          required
+                          value={recoveryEmail}
+                          onChange={e => setRecoveryEmail(e.target.value)}
+                          placeholder="dm.master@ttrpg.com"
+                          class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700 focus:border-amber-400 text-slate-100 text-sm outline-none"
+                        />
+                      </div>
+                      <button
+                        id="btn-send-recovery"
+                        type="submit"
+                        class="w-full py-2.5 rounded-xl border border-amber-400/70 bg-gradient-to-r from-amber-600 to-amber-700 text-slate-950 font-bold uppercase text-xs shadow-md hover:brightness-110 active:scale-95 transition cursor-pointer"
+                      >
+                        Enviar Instrucciones
+                      </button>
+                    </form>
+                  )}
+
+                  <div class="pt-2 flex justify-end">
+                    <button
+                      id="btn-close-recovery"
+                      type="button"
+                      onClick={() => setShowRecoveryModal(false)}
+                      class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer"
+                    >
+                      Volver al Inicio de Sesión
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ==========================================
+    // PANTALLA INTRO MONSTRUO & LOGIN ÉPICO
+    // ==========================================
+    function LoginMonsterIntroView({ onSelectRole, onSwitchToLoginForm, onSkip, currentUser, audioSynth }) {
+      const [customName, setCustomName] = useState('');
+      const [customRole, setCustomRole] = useState('DM');
+      const [showCustomForm, setShowCustomForm] = useState(false);
+
+      const embers = useMemo(() => {
+        return Array.from({ length: 18 }).map((_, i) => ({
+          id: i,
+          left: 5 + (i * 5.2) + (Math.sin(i * 3) * 3),
+          bottom: 2 + (i % 5) * 4,
+          size: 3 + (i % 4) * 2,
+          delay: (i * 0.28) % 3.5,
+          duration: 3 + (i % 3) * 1.2,
+          driftX: -25 + (i % 5) * 12
+        }));
+      }, []);
+
+      const playRoar = () => {
+        if (audioSynth) {
+          try {
+            audioSynth.resume();
+            audioSynth.playMonsterRoar();
+          } catch (e) {}
+        }
+      };
+
+      const handleCustomSubmit = (e) => {
+        e.preventDefault();
+        const finalName = customName.trim() || (customRole === 'DM' ? 'Director de Juego' : 'Jugador');
+        onSelectRole(customRole, finalName);
+      };
+
+      return (
+        <div 
+          id="login-monster-modal"
+          class="fixed inset-0 z-50 overflow-y-auto bg-slate-950/95 backdrop-blur-2xl flex flex-col items-center justify-center p-4 sm:p-6 select-none animate-intro-in"
+          style={{ minHeight: '100vh' }}
+        >
+          {/* Fondo Ambiental con Partículas y Resplandor */}
+          <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+            <div class="absolute -top-32 left-1/2 -translate-x-1/2 w-[700px] h-[500px] bg-amber-600/15 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute bottom-0 left-1/4 w-[500px] h-[400px] bg-rose-900/10 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute bottom-0 right-1/4 w-[500px] h-[400px] bg-emerald-900/10 rounded-full blur-3xl pointer-events-none"></div>
+
+            {/* Brasas / Embers flotantes */}
+            {embers.map(e => (
+              <div
+                key={e.id}
+                class="absolute rounded-full bg-gradient-to-t from-amber-500 to-rose-400 animate-ember opacity-0"
+                style={{
+                  left: `${e.left}%`,
+                  bottom: `${e.bottom}%`,
+                  width: `${e.size}px`,
+                  height: `${e.size}px`,
+                  animationDelay: `${e.delay}s`,
+                  '--ember-dur': `${e.duration}s`,
+                  '--drift-x': `${e.driftX}px`,
+                  boxShadow: '0 0 10px 1px rgba(245, 158, 11, 0.8)'
+                }}
+              />
+            ))}
+          </div>
+
+          {/* Contenedor Principal Centrado */}
+          <div class="relative z-10 w-full max-w-4xl mx-auto flex flex-col items-center text-center my-auto py-6">
+            
+            {/* Barra Superior con Controles Auxiliares */}
+            <div class="w-full flex items-center justify-between gap-4 mb-3 px-2">
+              <div class="flex items-center gap-2">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono tracking-wider font-semibold bg-amber-950/80 text-amber-300 border border-amber-500/40 shadow-inner">
+                  <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+                  TTRPG BATTLE MATRIX • V2.5
+                </span>
+                <button
+                  type="button"
+                  onClick={playRoar}
+                  class="px-2.5 py-1 text-xs text-amber-300/80 hover:text-amber-200 bg-slate-900/80 hover:bg-slate-800 border border-amber-500/30 rounded-full transition flex items-center gap-1.5 active:scale-95"
+                  title="Reproducir rugido del monstruo"
+                >
+                  <span>🔊</span>
+                  <span class="hidden sm:inline">Rugido</span>
+                </button>
+              </div>
+
+              {/* Botón para Cerrar / Omitir */}
+              <button
+                id="btn-skip-login"
+                type="button"
+                onClick={onSkip}
+                class="px-3.5 py-1 text-xs text-slate-400 hover:text-slate-100 bg-slate-900/80 hover:bg-slate-800 border border-slate-700/80 rounded-full transition flex items-center gap-1.5 active:scale-95 shadow-sm"
+                title="Omitir pantalla de bienvenida e ir al rastreador"
+              >
+                <span>✕ Omitir / Modo Libre</span>
+              </button>
+            </div>
+
+            {/* Ilustración Vectorial del Monstruo (Dragón Rojo Ancestral con Ojos y Aliento de Fuego) */}
+            <div class="relative flex flex-col items-center justify-center my-1">
+              <div class="animate-dragon-hover">
+                <svg viewBox="0 0 400 320" class="w-72 sm:w-80 md:w-96 max-w-full h-auto drop-shadow-[0_10px_35px_rgba(245,158,11,0.3)] select-none">
+                  <defs>
+                    <linearGradient id="dragonHornGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#fbbf24" />
+                      <stop offset="40%" stop-color="#d97706" />
+                      <stop offset="100%" stop-color="#451a03" />
+                    </linearGradient>
+                    <linearGradient id="dragonSkinGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                      <stop offset="0%" stop-color="#334155" />
+                      <stop offset="50%" stop-color="#1e293b" />
+                      <stop offset="100%" stop-color="#090d16" />
+                    </linearGradient>
+                    <linearGradient id="dragonCrestGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stop-color="#dc2626" />
+                      <stop offset="50%" stop-color="#ef4444" />
+                      <stop offset="100%" stop-color="#991b1b" />
+                    </linearGradient>
+                    <linearGradient id="fireBreathGrad" x1="50%" y1="0%" x2="50%" y2="100%">
+                      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95" />
+                      <stop offset="35%" stop-color="#f97316" stop-opacity="0.8" />
+                      <stop offset="75%" stop-color="#dc2626" stop-opacity="0.35" />
+                      <stop offset="100%" stop-color="#7f1d1d" stop-opacity="0" />
+                    </linearGradient>
+                    <filter id="eyeGlowFilter" x="-50%" y="-50%" width="200%" height="200%">
+                      <feGaussianBlur stdDeviation="3.5" result="blur" />
+                      <feMerge>
+                        <feMergeNode in="blur" />
+                        <feMergeNode in="SourceGraphic" />
+                      </feMerge>
+                    </filter>
+                    <filter id="runeGlowFilter" x="-30%" y="-30%" width="160%" height="160%">
+                      <feGaussianBlur stdDeviation="2.5" result="blur" />
+                      <feMerge>
+                        <feMergeNode in="blur" />
+                        <feMergeNode in="SourceGraphic" />
+                      </feMerge>
+                    </filter>
+                  </defs>
+
+                  {/* Silueta de Alas en el Fondo */}
+                  <path d="M 60,180 C 30,120 40,60 90,40 C 130,80 120,130 160,160 C 120,165 80,185 60,180 Z" fill="#0f172a" stroke="#334155" stroke-width="1.5" opacity="0.85" />
+                  <path d="M 340,180 C 370,120 360,60 310,40 C 270,80 280,130 240,160 C 280,165 320,185 340,180 Z" fill="#0f172a" stroke="#334155" stroke-width="1.5" opacity="0.85" />
+                  
+                  {/* Cuernos Principales */}
+                  <path d="M 170,110 C 140,70 100,50 65,55 C 75,75 110,95 150,125 Z" fill="url(#dragonHornGrad)" stroke="#f59e0b" stroke-width="1" />
+                  <path d="M 230,110 C 260,70 300,50 335,55 C 325,75 290,95 250,125 Z" fill="url(#dragonHornGrad)" stroke="#f59e0b" stroke-width="1" />
+
+                  {/* Cuernos Secundarios */}
+                  <path d="M 180,105 C 160,75 130,70 110,80 C 125,95 155,108 175,115 Z" fill="url(#dragonHornGrad)" opacity="0.9" />
+                  <path d="M 220,105 C 240,75 270,70 290,80 C 275,95 245,108 225,115 Z" fill="url(#dragonHornGrad)" opacity="0.9" />
+
+                  {/* Cuello y Cresta Espinada */}
+                  <path d="M 160,200 L 200,160 L 240,200 L 230,280 L 170,280 Z" fill="url(#dragonSkinGrad)" stroke="#475569" stroke-width="1.5" />
+                  <polygon points="200,140 193,170 207,170" fill="url(#dragonCrestGrad)" />
+                  <polygon points="200,180 191,215 209,215" fill="url(#dragonCrestGrad)" />
+                  <polygon points="200,225 190,260 210,260" fill="url(#dragonCrestGrad)" />
+
+                  {/* Cabeza del Monstruo */}
+                  <path d="M 200,85 C 160,85 145,120 150,155 C 153,178 170,205 185,225 L 200,240 L 215,225 C 230,205 247,178 250,155 C 255,120 240,85 200,85 Z" fill="url(#dragonSkinGrad)" stroke="#64748b" stroke-width="2" />
+
+                  {/* Arcos de las Cejas */}
+                  <path d="M 160,135 Q 200,110 240,135" stroke="#f59e0b" stroke-width="2" fill="none" opacity="0.75" />
+                  <path d="M 168,122 Q 200,102 232,122" stroke="#94a3b8" stroke-width="1.5" fill="none" opacity="0.5" />
+
+                  {/* Ojos Brillantes Amenazantes con Pulso */}
+                  <g class="animate-pulse" filter="url(#eyeGlowFilter)">
+                    <polygon points="168,142 188,146 172,154" fill="#fbbf24" stroke="#ef4444" stroke-width="1" />
+                    <circle cx="178" cy="147" r="2.5" fill="#ffffff" />
+                    <polygon points="232,142 212,146 228,154" fill="#fbbf24" stroke="#ef4444" stroke-width="1" />
+                    <circle cx="222" cy="147" r="2.5" fill="#ffffff" />
+                  </g>
+
+                  {/* Fosas nasales / Mandíbula */}
+                  <path d="M 190,205 Q 200,202 210,205 L 200,218 Z" fill="#020617" stroke="#dc2626" stroke-width="1" />
+                  <circle cx="194" cy="207" r="1.5" fill="#ef4444" class="animate-ping" />
+                  <circle cx="206" cy="207" r="1.5" fill="#ef4444" class="animate-ping" />
+
+                  {/* Aliento Ígneo / Resplandor de Fuego */}
+                  <g class="animate-flame-flicker">
+                    <path d="M 192,228 Q 200,250 208,228 Q 225,295 200,318 Q 175,295 192,228 Z" fill="url(#fireBreathGrad)" opacity="0.9" />
+                  </g>
+
+                  {/* Runas Arcanas del Pecho */}
+                  <g filter="url(#runeGlowFilter)" stroke="#f59e0b" stroke-width="1.5" fill="none" opacity="0.85">
+                    <circle cx="200" cy="255" r="8" stroke-dasharray="3 2" />
+                    <path d="M 195,255 L 205,255 M 200,250 L 200,260" />
+                    <path d="M 185,270 L 200,264 L 215,270" />
+                  </g>
+                </svg>
+              </div>
+
+              {/* Insignia D&D TTRPG */}
+              <div class="mt-1 px-3 py-1 bg-[#082a2c]/90 border border-[#d4af37]/40 rounded-full text-[11px] font-cinzel text-amber-200 shadow-md flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-[#d4af37] animate-pulse"></span>
+                <span>EL GRIMORIO ERRANTE • MESA TÁCTICA</span>
+              </div>
+            </div>
+
+            {/* Títulos y Subtítulos */}
+            <div class="mt-4 mb-6 max-w-2xl text-center">
+              <h1 class="text-3xl sm:text-4xl md:text-5xl font-bold tracking-wider font-decorative dnd-header-title mb-2">
+                Rastreador de Combate
+              </h1>
+              <p class="text-sm sm:text-base text-emerald-200/90 font-cinzel font-medium tracking-wide">
+                Gestor de Iniciativa y Orden de Turnos
+              </p>
+              <p class="mt-1 text-xs sm:text-sm text-slate-300/80 leading-relaxed max-w-lg mx-auto font-sans">
+                Elige tu modo de acceso para entrar a la mesa táctica. Gestiona turnos, estados y dados 3D con físicas en tiempo real.
+              </p>
+            </div>
+
+            {/* CUENTAS DE PRUEBA RÁPIDA (DIRECTOR DE JUEGO / JUGADOR) */}
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 w-full max-w-3xl mb-5">
+              
+              {/* Opción 1: DIRECTOR DE JUEGO (DM) */}
+              <div
+                onClick={() => onSelectRole('DM', 'Director de Juego (DM)')}
+                class="group relative bg-gradient-to-b from-amber-950/40 via-slate-900/90 to-slate-950 border-2 border-amber-500/40 hover:border-amber-400 rounded-2xl p-6 transition-all duration-300 hover:shadow-2xl hover:shadow-amber-500/20 hover:-translate-y-1.5 flex flex-col justify-between cursor-pointer text-left"
+              >
+                <div>
+                  <div class="flex items-center justify-between mb-4">
+                    <span class="px-2.5 py-1 text-[11px] font-bold font-mono tracking-wider rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40 uppercase">
+                      Acceso Maestro
+                    </span>
+                    <span class="text-2xl p-2 bg-amber-500/10 rounded-xl border border-amber-500/30 group-hover:scale-110 transition-transform">
+                      👑
+                    </span>
+                  </div>
+
+                  <h2 class="text-xl font-bold text-white mb-1 group-hover:text-amber-300 transition-colors">
+                    Director de Juego
+                  </h2>
+                  <p class="text-xs text-amber-200/70 font-mono mb-3">Dungeon Master / Game Master</p>
+                  
+                  <p class="text-xs text-slate-300 leading-relaxed mb-4">
+                    Control absoluto del combate: ordena iniciativas, controla monstruos y PNJ, aplica daño o curación y lanza dados en pantalla completa.
+                  </p>
+
+                  <ul class="text-xs text-slate-300 space-y-1.5 mb-5 font-sans">
+                    <li class="flex items-center gap-2">
+                      <span class="text-amber-400 font-bold">✓</span> Control de Rondas y Siguiente Turno
+                    </li>
+                    <li class="flex items-center gap-2">
+                      <span class="text-amber-400 font-bold">✓</span> Monstruos hostiles y PNJ aliados
+                    </li>
+                    <li class="flex items-center gap-2">
+                      <span class="text-amber-400 font-bold">✓</span> Temporizadores de Hechizos & Estados
+                    </li>
+                  </ul>
+                </div>
+
+                <button
+                  id="btn-login-dm"
+                  type="button"
+                  class="w-full py-3 px-4 bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 hover:from-amber-500 hover:to-amber-400 text-slate-950 font-extrabold text-sm rounded-xl shadow-lg shadow-amber-500/25 flex items-center justify-center gap-2 group-hover:shadow-amber-500/40 transition-all active:scale-95"
+                >
+                  <span>👑</span>
+                  <span>Entrar como Director de Juego</span>
+                  <span>→</span>
+                </button>
+              </div>
+
+              {/* Opción 2: JUGADOR (AVENTURERO) */}
+              <div
+                onClick={() => onSelectRole('PLAYER', 'Aventurero Valiente')}
+                class="group relative bg-gradient-to-b from-emerald-950/40 via-slate-900/90 to-slate-950 border-2 border-emerald-500/40 hover:border-emerald-400 rounded-2xl p-6 transition-all duration-300 hover:shadow-2xl hover:shadow-emerald-500/20 hover:-translate-y-1.5 flex flex-col justify-between cursor-pointer text-left"
+              >
+                <div>
+                  <div class="flex items-center justify-between mb-4">
+                    <span class="px-2.5 py-1 text-[11px] font-bold font-mono tracking-wider rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 uppercase">
+                      Vista Héroe
+                    </span>
+                    <span class="text-2xl p-2 bg-emerald-500/10 rounded-xl border border-emerald-500/30 group-hover:scale-110 transition-transform">
+                      ⚔️
+                    </span>
+                  </div>
+
+                  <h2 class="text-xl font-bold text-white mb-1 group-hover:text-emerald-300 transition-colors">
+                    Jugador
+                  </h2>
+                  <p class="text-xs text-emerald-200/70 font-mono mb-3">Hero Character / Adventurer</p>
+
+                  <p class="text-xs text-slate-300 leading-relaxed mb-4">
+                    Supervisa tu personaje, registra puntos de vida, verifica estados alterados y lanza tiradas de salvación y ataques con ventaja en 3D.
+                  </p>
+
+                  <ul class="text-xs text-slate-300 space-y-1.5 mb-5 font-sans">
+                    <li class="flex items-center gap-2">
+                      <span class="text-emerald-400 font-bold">✓</span> Monitor de Vida (HP) y Curación rápida
+                    </li>
+                    <li class="flex items-center gap-2">
+                      <span class="text-emerald-400 font-bold">✓</span> Dados 3D con Ventaja / Desventaja
+                    </li>
+                    <li class="flex items-center gap-2">
+                      <span class="text-emerald-400 font-bold">✓</span> Seguimiento de Concentración y Efectos
+                    </li>
+                  </ul>
+                </div>
+
+                <button
+                  id="btn-login-player"
+                  type="button"
+                  class="w-full py-3 px-4 bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-slate-950 font-extrabold text-sm rounded-xl shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2 group-hover:shadow-emerald-500/40 transition-all active:scale-95"
+                >
+                  <span>⚔️</span>
+                  <span>Entrar como Jugador</span>
+                  <span>→</span>
+                </button>
+              </div>
+
+            </div>
+
+            {/* Acceso Manual / Personalizado Desplegable */}
+            <div class="w-full max-w-3xl mb-4">
+              <button
+                type="button"
+                onClick={() => setShowCustomForm(!showCustomForm)}
+                class="text-xs text-slate-400 hover:text-amber-300 transition flex items-center justify-center gap-1.5 mx-auto py-1 px-3 rounded-lg hover:bg-slate-900 border border-transparent hover:border-slate-800"
+              >
+                <span>{showCustomForm ? '▲ Ocultar formulario personalizado' : '▼ O ingresa con un nombre o perfil personalizado'}</span>
+              </button>
+
+              {showCustomForm && (
+                <form
+                  onSubmit={handleCustomSubmit}
+                  class="mt-3 p-4 bg-slate-900/90 border border-slate-800 rounded-xl flex flex-wrap items-center justify-center gap-3 text-left max-w-xl mx-auto"
+                >
+                  <div class="flex-1 min-w-[200px]">
+                    <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nombre o Apodo:</label>
+                    <input
+                      type="text"
+                      placeholder="ej. Gandalf el Gris / DM Roberto"
+                      value={customName}
+                      onChange={e => setCustomName(e.target.value)}
+                      class="w-full h-9 px-3 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    />
+                  </div>
+
+                  <div class="w-36">
+                    <label class="block text-[11px] font-semibold text-slate-300 mb-1">Rol de Acceso:</label>
+                    <select
+                      value={customRole}
+                      onChange={e => setCustomRole(e.target.value)}
+                      class="w-full h-9 px-2.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    >
+                      <option value="DM">Director (DM)</option>
+                      <option value="PLAYER">Jugador</option>
+                    </select>
+                  </div>
+
+                  <div class="w-full sm:w-auto pt-4 sm:pt-4">
+                    <button
+                      type="submit"
+                      class="h-9 px-4 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg transition shadow active:scale-95 flex items-center justify-center gap-1.5"
+                    >
+                      <span>Entrar</span>
+                      <span>→</span>
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+
+            {/* Pie de Página con Enlaces de Salto y Acceso */}
+            <div class="text-xs text-slate-400 flex items-center justify-center gap-3 flex-wrap pt-3 border-t border-slate-800/80 w-full max-w-3xl">
+              {onSwitchToLoginForm && (
+                <button
+                  id="btn-switch-login-form"
+                  type="button"
+                  onClick={onSwitchToLoginForm}
+                  class="text-cyan-400 hover:text-cyan-300 hover:underline font-medium flex items-center gap-1 cursor-pointer"
+                >
+                  <span>🔑</span>
+                  <span>Formulario de Acceso DM</span>
+                </button>
+              )}
+              <span class="text-slate-600">•</span>
+              <span class="text-slate-400">¿Primera vez usando el sistema?</span>
+              <button
+                type="button"
+                onClick={onSkip}
+                class="text-amber-400 hover:text-amber-300 hover:underline font-medium cursor-pointer"
+              >
+                Entrar en Modo Invitado directamente →
+              </button>
+            </div>
+
+          </div>
+        </div>
+      );
+    }
+
+    // ==========================================
+    // COMPONENTE PRINCIPAL APP
+    // ==========================================
+    function App() {
+      // Estado de autenticación con recuperación de sesión persistida en localStorage
+      const [currentUser, setCurrentUser] = useState(() => {
+        try {
+          const saved = localStorage.getItem('ttrpg_logged_in_user');
+          return saved ? JSON.parse(saved) : null;
+        } catch (e) {
+          return null;
+        }
+      });
+      const [viewState, setViewState] = useState(() => {
+        try {
+          return localStorage.getItem('ttrpg_logged_in_user') ? 'tracker' : 'login';
+        } catch (e) {
+          return 'login';
+        }
+      });
+
+      const [round, setRound] = useState(1);
+      const [activeIndex, setActiveIndex] = useState(0);
+      const [combatants, setCombatants] = useState(() => {
+        const saved = localStorage.getItem('ttrpg_combat_roster_effects_es');
+        return saved ? JSON.parse(saved) : INITIAL_COMBATANTS;
+      });
+      const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+      const [filterType, setFilterType] = useState('ALL');
+      const [hideDefeated, setHideDefeated] = useState(false);
+      const [toast, setToast] = useState(null);
+
+      const [diceModalState, setDiceModalState] = useState({
+        isOpen: false,
+        diceType: 20,
+        modifier: 0,
+        targetCombatantId: null,
+        title: 'Lanzador de Dados TTRPG'
+      });
+
+      // Estado para Lanzador 3D de Pantalla Completa (Física y Colisiones)
+      const [fullscreenRoll, setFullscreenRoll] = useState(null);
+
+      // Sincronizar salida suave con el temporizador de 2000ms
+      useEffect(() => {
+        if (typeof window.dismissBootSplash === 'function') {
+          window.dismissBootSplash();
+        }
+      }, []);
+
+      useEffect(() => {
+        localStorage.setItem('ttrpg_combat_roster_effects_es', JSON.stringify(combatants));
+      }, [combatants]);
+
+      const showToast = (message, type = 'info') => {
+        setToast({ message, type });
+        setTimeout(() => setToast(null), 3000);
+      };
+
+      const handleThrow3DDice = (rollRequest) => {
+        try { globalAudioSynth.resume(); } catch (e) {}
+        setFullscreenRoll(rollRequest);
+      };
+
+      const openDiceRoller = (diceType = 20, targetCombatant = null) => {
+        handleThrow3DDice({
+          dice: [{ type: diceType, count: 1 }],
+          modifier: 0,
+          targetCombatantId: targetCombatant ? targetCombatant.id : null,
+          targetCombatantName: targetCombatant ? targetCombatant.name : null,
+          title: targetCombatant 
+            ? `Iniciativa: ${targetCombatant.name}` 
+            : `Tirada de d${diceType}`
+        });
+      };
+
+      const handleApplyRollToInitiative = (combatantId, totalValue) => {
+        setCombatants(prev => prev.map(c => {
+          if (c.id !== combatantId) return c;
+          return { ...c, initiative: totalValue };
+        }));
+        showToast(`Iniciativa actualizada a ${totalValue}`, 'success');
+        setDiceModalState(prev => ({ ...prev, isOpen: false }));
+        setFullscreenRoll(null);
+      };
+
+      // Atajos de teclado
+      useEffect(() => {
+        const handleKeyDown = (e) => {
+          if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+            if (e.key === 'Escape') {
+              document.activeElement.blur();
+              setIsAddModalOpen(false);
+              setDiceModalState(prev => ({ ...prev, isOpen: false }));
+              setFullscreenRoll(null);
+            }
+            return;
+          }
+
+          if (e.code === 'Space' || e.key === 'n' || e.key === 'N') {
+            e.preventDefault();
+            handleNextTurn();
+          } else if (e.key === 's' || e.key === 'S') {
+            e.preventDefault();
+            handleSortInitiative();
+          } else if (e.key === 'a' || e.key === 'A') {
+            e.preventDefault();
+            setIsAddModalOpen(true);
+          } else if (e.key === 'd' || e.key === 'D' || e.key === 't' || e.key === 'T') {
+            e.preventDefault();
+            openDiceRoller(20);
+          } else if (e.key === 'r' || e.key === 'R') {
+            e.preventDefault();
+            handleResetCombat();
+          } else if (e.key === 'Escape') {
+            setIsAddModalOpen(false);
+            setDiceModalState(prev => ({ ...prev, isOpen: false }));
+            setFullscreenRoll(null);
+          }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+      }, [activeIndex, combatants, round]);
+
+      const handleNextTurn = () => {
+        if (combatants.length === 0) return;
+        const nextIndex = activeIndex + 1;
+        if (nextIndex >= combatants.length) {
+          setRound(r => r + 1);
+          setActiveIndex(0);
+          showToast(`¡Ronda ${round + 1} comenzada!`, 'success');
+        } else {
+          setActiveIndex(nextIndex);
+        }
+      };
+
+      const handlePrevTurn = () => {
+        if (combatants.length === 0) return;
+        if (activeIndex === 0) {
+          if (round > 1) {
+            setRound(r => r - 1);
+            setActiveIndex(combatants.length - 1);
+          }
+        } else {
+          setActiveIndex(i => i - 1);
+        }
+      };
+
+      const handleSortInitiative = () => {
+        const sorted = [...combatants].sort((a, b) => {
+          if (b.initiative !== a.initiative) return b.initiative - a.initiative;
+          const priority = { PLAYER: 0, NPC: 1, MONSTER: 2 };
+          if (priority[a.type] !== priority[b.type]) return priority[a.type] - priority[b.type];
+          return a.name.localeCompare(b.name);
+        });
+        setCombatants(sorted);
+        setActiveIndex(0);
+        showToast('Iniciativa ordenada de mayor a menor', 'info');
+      };
+
+      const handleManualInitiativeChange = (id, rawValue) => {
+        const val = parseInt(rawValue, 10);
+        if (isNaN(val)) return;
+        setCombatants(prev => {
+          const updated = prev.map(c => c.id === id ? { ...c, initiative: Math.max(0, val) } : c);
+          return [...updated].sort((a, b) => {
+            if (b.initiative !== a.initiative) return b.initiative - a.initiative;
+            const priority = { PLAYER: 0, NPC: 1, MONSTER: 2 };
+            if (priority[a.type] !== priority[b.type]) return priority[a.type] - priority[b.type];
+            return a.name.localeCompare(b.name);
+          });
+        });
+        showToast('Iniciativa actualizada y reordenada de mayor a menor', 'info');
+      };
+
+      const handleQuickAutoRoll = (combatant) => {
+        const roll = Math.floor(Math.random() * 20) + 1;
+        setCombatants(prev => {
+          const updated = prev.map(c => c.id === combatant.id ? { ...c, initiative: roll } : c);
+          return [...updated].sort((a, b) => {
+            if (b.initiative !== a.initiative) return b.initiative - a.initiative;
+            const priority = { PLAYER: 0, NPC: 1, MONSTER: 2 };
+            if (priority[a.type] !== priority[b.type]) return priority[a.type] - priority[b.type];
+            return a.name.localeCompare(b.name);
+          });
+        });
+        try {
+          globalAudioSynth.resume();
+          globalAudioSynth.playSettled();
+        } catch (e) {}
+        showToast(`🎲 ${combatant.name}: Tirada d20 = ${roll} (Reordenado)`, 'success');
+      };
+
+      const handleResetCombat = () => {
+        setRound(1);
+        setActiveIndex(0);
+        showToast('Combate reiniciado a Ronda 1 Turno 1', 'warning');
+      };
+
+      const handleHpChange = (id, delta) => {
+        setCombatants(prev => prev.map(c => {
+          if (c.id !== id) return c;
+          const newHp = Math.min(c.maxHp, Math.max(0, c.currentHp + delta));
+          let updatedConditions = [...c.conditions];
+          if (newHp === 0 && !updatedConditions.includes('Inconsciente')) {
+            updatedConditions.push('Inconsciente');
+          } else if (newHp > 0 && c.currentHp === 0) {
+            updatedConditions = updatedConditions.filter(cond => cond !== 'Inconsciente');
+          }
+          return { ...c, currentHp: newHp, conditions: updatedConditions };
+        }));
+      };
+
+      const handleSetDirectHp = (id, value) => {
+        const val = parseInt(value, 10);
+        if (isNaN(val)) return;
+        setCombatants(prev => prev.map(c => {
+          if (c.id !== id) return c;
+          const clamped = Math.min(c.maxHp, Math.max(0, val));
+          let updatedConditions = [...c.conditions];
+          if (clamped === 0 && !updatedConditions.includes('Inconsciente')) {
+            updatedConditions.push('Inconsciente');
+          } else if (clamped > 0 && c.currentHp === 0) {
+            updatedConditions = updatedConditions.filter(cond => cond !== 'Inconsciente');
+          }
+          return { ...c, currentHp: clamped, conditions: updatedConditions };
+        }));
+      };
+
+      const handleToggleCondition = (id, condition) => {
+        setCombatants(prev => prev.map(c => {
+          if (c.id !== id) return c;
+          const has = c.conditions.includes(condition);
+          const conditions = has 
+            ? c.conditions.filter(item => item !== condition)
+            : [...c.conditions, condition];
+          return { ...c, conditions };
+        }));
+      };
+
+      // Manejadores de Efectos Temporales
+      const handleAddEffect = (combatantId, name, rounds) => {
+        const newEff = {
+          id: `eff-${Date.now()}`,
+          name,
+          roundsRemaining: rounds
+        };
+        setCombatants(prev => prev.map(c => {
+          if (c.id !== combatantId) return c;
+          return {
+            ...c,
+            temporaryEffects: [...(c.temporaryEffects || []), newEff]
+          };
+        }));
+        showToast(`Efecto "${name}" agregado (${rounds} rondas)`, 'info');
+      };
+
+      const handleDecrementEffect = (combatantId, effectId) => {
+        setCombatants(prev => prev.map(c => {
+          if (c.id !== combatantId) return c;
+          let expiredName = '';
+          const updated = (c.temporaryEffects || []).map(eff => {
+            if (eff.id === effectId) {
+              const next = eff.roundsRemaining - 1;
+              if (next <= 0) expiredName = eff.name;
+              return { ...eff, roundsRemaining: next };
+            }
+            return eff;
+          }).filter(eff => eff.roundsRemaining > 0);
+
+          if (expiredName) {
+            showToast(`¡El efecto "${expiredName}" ha expirado!`, 'warning');
+          }
+
+          return { ...c, temporaryEffects: updated };
+        }));
+      };
+
+      const handleRemoveEffect = (combatantId, effectId) => {
+        setCombatants(prev => prev.map(c => {
+          if (c.id !== combatantId) return c;
+          return {
+            ...c,
+            temporaryEffects: (c.temporaryEffects || []).filter(eff => eff.id !== effectId)
+          };
+        }));
+        showToast('Efecto temporal disipado', 'info');
+      };
+
+      const handleDeleteCombatant = (id) => {
+        setCombatants(prev => {
+          const filtered = prev.filter(c => c.id !== id);
+          if (activeIndex >= filtered.length && filtered.length > 0) {
+            setActiveIndex(filtered.length - 1);
+          }
+          return filtered;
+        });
+        showToast('Participante eliminado del combate', 'warning');
+      };
+
+      const handleAddCombatant = (newCombatant) => {
+        const added = {
+          ...newCombatant,
+          id: Date.now().toString(),
+          currentHp: newCombatant.maxHp,
+          conditions: [],
+          temporaryEffects: []
+        };
+        setCombatants(prev => [...prev, added]);
+        setIsAddModalOpen(false);
+        showToast(`${added.name} agregado al combate`, 'success');
+      };
+
+      const handleLoginSuccess = (user) => {
+        const sessionUser = {
+          email: user.email,
+          role: user.role,
+          name: user.name,
+          avatar: user.avatar,
+          badge: `${user.avatar} ${user.role}`
+        };
+        try {
+          localStorage.setItem('ttrpg_logged_in_user', JSON.stringify(sessionUser));
+          localStorage.setItem('ttrpg_session_token', 'mock_jwt_session_' + Date.now());
+        } catch (e) {}
+        setCurrentUser(sessionUser);
+        setViewState('tracker');
+        try {
+          globalAudioSynth.resume();
+          globalAudioSynth.playSettled();
+        } catch (e) {}
+        showToast(`¡Bienvenido, ${user.name}! Sesión iniciada con éxito.`, 'success');
+      };
+
+      const handleLogout = () => {
+        try {
+          localStorage.removeItem('ttrpg_logged_in_user');
+          localStorage.removeItem('ttrpg_session_token');
+        } catch (e) {}
+        setCurrentUser(null);
+        setViewState('login');
+        try {
+          globalAudioSynth.resume();
+        } catch (e) {}
+        showToast('Has cerrado la sesión correctamente.', 'info');
+      };
+
+      const handleSelectRole = (roleType, userName) => {
+        const user = {
+          role: roleType === 'DM' ? 'Master DM' : 'Jugador Aventurero',
+          name: userName,
+          avatar: roleType === 'DM' ? '👑' : '⚔️',
+          badge: roleType === 'DM' ? 'Master DM' : 'Jugador Aventurero'
+        };
+        try {
+          localStorage.setItem('ttrpg_logged_in_user', JSON.stringify(user));
+        } catch (e) {}
+        setCurrentUser(user);
+        setViewState('tracker');
+        try {
+          globalAudioSynth.resume();
+          globalAudioSynth.playSettled();
+        } catch (e) {}
+        showToast(`¡Bienvenido, ${userName}! Has ingresado al combate.`, 'success');
+      };
+
+      const handleAuthClick = () => {
+        if (currentUser) {
+          handleLogout();
+        } else {
+          setViewState('login');
+        }
+      };
+
+      const handleTriggerMonsterIntro = () => {
+        try {
+          globalAudioSynth.resume();
+          globalAudioSynth.playMonsterRoar();
+        } catch (e) {}
+        setViewState('monster-intro');
+      };
+
+      const filteredCombatants = useMemo(() => {
+        return combatants.filter(c => {
+          if (hideDefeated && c.currentHp <= 0) return false;
+          if (filterType === 'ALL') return true;
+          return c.type === filterType;
+        });
+      }, [combatants, filterType, hideDefeated]);
+
+      return (
+        <div class="min-h-screen bg-slate-950 text-slate-100 flex flex-col relative">
+          {/* Overlay de autenticación DM */}
+          {viewState === 'login' && (
+            <BattleLoadingOverlay
+              onLoginSuccess={handleLoginSuccess}
+              onSelectRole={handleSelectRole}
+              onSwitchToMonsterIntro={() => setViewState('monster-intro')}
+              onSkip={() => setViewState('tracker')}
+              audioSynth={globalAudioSynth}
+            />
+          )}
+
+          {/* Pantalla Épica del Monstruo */}
+          {viewState === 'monster-intro' && (
+            <LoginMonsterIntroView
+              onSelectRole={handleSelectRole}
+              onSwitchToLoginForm={() => setViewState('login')}
+              onSkip={() => setViewState('tracker')}
+              currentUser={currentUser}
+              audioSynth={globalAudioSynth}
+            />
+          )}
+
+          {/* Header */}
+          <header class="sticky top-0 z-30 border-b border-slate-800 bg-slate-900/90 backdrop-blur-md px-4 sm:px-6 py-3.5 shadow-xl">
+            <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+              
+              <div class="flex items-center gap-4">
+                <div class="flex items-center gap-2.5">
+                  <span class="p-2 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 rounded-xl">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                  </span>
+                  <div>
+                    <div class="flex items-center gap-2.5 flex-wrap">
+                      <h1 class="text-lg sm:text-xl font-bold tracking-wider font-cinzel text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-[#d4af37] to-amber-500 drop-shadow-[0_0_12px_rgba(212,175,55,0.4)] flex items-center gap-2">
+                        Rastreador de Iniciativa
+                        <span class="text-xs px-2.5 py-0.5 rounded-full font-mono bg-slate-800 text-amber-300 border border-[#d4af37]/30">
+                          {currentUser ? `${currentUser.avatar} ${currentUser.role}` : 'Edición DM'}
+                        </span>
+                      </h1>
+
+                      {/* Botones de Acción de Autenticación y Animación */}
+                      <div class="flex items-center gap-2">
+                        <button
+                          id="btn-header-auth"
+                          onClick={handleAuthClick}
+                          class="border border-amber-500/40 hover:bg-amber-500/20 text-amber-300 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all flex items-center gap-1.5 active:scale-95 shadow-sm cursor-pointer"
+                          title={currentUser ? "Cerrar sesión actual" : "Iniciar sesión en la aplicación"}
+                        >
+                          <span>{currentUser ? "🚪 Cerrar Sesión" : "🔑 Iniciar Sesión"}</span>
+                        </button>
+
+                        <button
+                          id="btn-header-monster-intro"
+                          onClick={handleTriggerMonsterIntro}
+                          class="border border-amber-500/40 hover:bg-amber-500/20 text-amber-300 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all flex items-center gap-1.5 active:scale-95 shadow-sm"
+                          title="Ver animación épica del monstruo y pantalla de bienvenida"
+                        >
+                          <span>🐉 Animación de Login</span>
+                        </button>
+                      </div>
+                    </div>
+                    <p class="text-xs text-emerald-300/80 font-cinzel font-medium tracking-wide">Gestor de Iniciativa y Orden de Turnos</p>
+                  </div>
+                </div>
+
+                <div class="h-8 w-px bg-slate-800 hidden sm:block"></div>
+
+                <div class="flex items-center gap-2 bg-slate-950/80 px-3.5 py-1.5 rounded-xl border border-slate-800 shadow-inner">
+                  <span class="text-xs text-slate-400 font-medium uppercase tracking-wider">Ronda</span>
+                  <span class="font-mono text-xl font-extrabold text-emerald-400 tabular-nums">#{round}</span>
+                </div>
+              </div>
+
+              {/* Botones de Acción */}
+              <div class="flex items-center gap-2 sm:gap-2.5">
+                <button
+                  id="btn-open-dice"
+                  onClick={() => openDiceRoller(20)}
+                  title="Lanzador Polihédrico de Dados (Tecla: D)"
+                  class="h-10 px-3 bg-indigo-950/80 hover:bg-indigo-900 active:scale-95 text-indigo-300 hover:text-indigo-100 text-sm font-medium rounded-xl border border-indigo-700/60 shadow-sm transition-all flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-indigo-400"
+                >
+                  <span class="text-base">🎲</span>
+                  <span class="hidden md:inline">Dados 3D</span>
+                  <kbd class="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-indigo-900/90 border border-indigo-700/80 rounded text-indigo-200">D</kbd>
+                </button>
+
+                <button
+                  id="btn-reset-combat"
+                  onClick={handleResetCombat}
+                  title="Reiniciar a la Ronda 1 (Tecla: R)"
+                  class="h-10 px-3 bg-slate-800 hover:bg-slate-700 active:bg-slate-750 text-slate-300 text-sm font-medium rounded-xl border border-slate-700 transition-all flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-amber-500"
+                >
+                  <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                  <span class="hidden md:inline">Reiniciar</span>
+                  <kbd class="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-slate-900 border border-slate-700 rounded text-slate-400">R</kbd>
+                </button>
+
+                <button
+                  id="btn-sort-initiative"
+                  onClick={handleSortInitiative}
+                  title="Ordenar participantes por iniciativa descendente (Tecla: S)"
+                  class="h-10 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium rounded-xl border border-slate-700 transition-all flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-emerald-500"
+                >
+                  <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
+                  </svg>
+                  <span>Ordenar</span>
+                  <kbd class="hidden md:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-slate-900 border border-slate-700 rounded text-slate-400">S</kbd>
+                </button>
+
+                <button
+                  id="btn-prev-turn"
+                  onClick={handlePrevTurn}
+                  disabled={round === 1 && activeIndex === 0}
+                  title="Retroceder al turno anterior"
+                  class="h-10 px-3 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:hover:bg-slate-800 text-slate-300 text-sm font-medium rounded-xl border border-slate-700 transition-all flex items-center justify-center focus-visible:ring-2 focus-visible:ring-emerald-500"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
+                  </svg>
+                </button>
+
+                <button
+                  id="btn-next-turn"
+                  onClick={handleNextTurn}
+                  class="h-10 px-4 sm:px-5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-semibold text-sm rounded-xl shadow-lg shadow-emerald-950/60 transition-all flex items-center gap-2 focus-visible:ring-2 focus-visible:ring-emerald-400"
+                >
+                  <span>Siguiente Turno</span>
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
+                  </svg>
+                  <kbd class="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-emerald-800/80 border border-emerald-400/30 rounded text-emerald-100">Espacio</kbd>
+                </button>
+
+                <button
+                  id="btn-open-add-modal"
+                  onClick={() => setIsAddModalOpen(true)}
+                  title="Agregar un nuevo participante al combate (Tecla: A)"
+                  class="h-10 px-3.5 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white text-sm font-medium rounded-xl shadow-md transition-all flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-blue-400"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
+                  </svg>
+                  <span class="hidden sm:inline">Agregar Participante</span>
+                  <kbd class="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-blue-800 border border-blue-500/40 rounded text-blue-200">A</kbd>
+                </button>
+              </div>
+            </div>
+
+            {/* Filtros */}
+            <div class="max-w-7xl mx-auto mt-3 pt-2.5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div class="flex items-center gap-1.5 bg-slate-950/90 p-1 rounded-lg border border-slate-800">
+                {[
+                  { id: 'ALL', label: 'Todos' },
+                  { id: 'PLAYER', label: 'Jugadores' },
+                  { id: 'NPC', label: 'PNJs' },
+                  { id: 'MONSTER', label: 'Monstruos' },
+                ].map(item => (
+                  <button
+                    key={item.id}
+                    onClick={() => setFilterType(item.id)}
+                    class={`px-2.5 py-1 rounded-md font-medium transition-all ${
+                      filterType === item.id 
+                        ? 'bg-slate-800 text-white shadow-sm' 
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              <div class="flex items-center gap-4 text-slate-400">
+                <label class="flex items-center gap-2 cursor-pointer select-none hover:text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={hideDefeated}
+                    onChange={e => setHideDefeated(e.target.checked)}
+                    class="rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-emerald-500 focus:ring-offset-slate-950 w-4 h-4"
+                  />
+                  <span>Ocultar derrotados (0 HP)</span>
+                </label>
+                <span class="text-slate-600">|</span>
+                <span>Total: <strong class="text-slate-200 font-mono">{filteredCombatants.length}</strong> participantes</span>
+              </div>
+            </div>
+          </header>
+
+          {/* Roster de Participantes */}
+          <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6">
+            <div class="grid grid-cols-1 gap-3.5">
+              {filteredCombatants.map((combatant) => (
+                <CombatantCardItem
+                  key={combatant.id}
+                  combatant={combatant}
+                  isCurrentTurn={combatants[activeIndex]?.id === combatant.id}
+                  onHpDelta={handleHpChange}
+                  onSetDirectHp={handleSetDirectHp}
+                  onToggleCondition={handleToggleCondition}
+                  onDelete={handleDeleteCombatant}
+                  onOpenDiceRoller={openDiceRoller}
+                  onManualInitiativeChange={handleManualInitiativeChange}
+                  onQuickAutoRoll={handleQuickAutoRoll}
+                  onAddEffect={handleAddEffect}
+                  onDecrementEffect={handleDecrementEffect}
+                  onRemoveEffect={handleRemoveEffect}
+                />
+              ))}
+            </div>
+          </main>
+
+          {/* Modal Lanzador de Dados */}
+          {diceModalState.isOpen && (
+            <RealisticDiceRollerModal
+              initialDiceType={diceModalState.diceType}
+              initialModifier={diceModalState.modifier}
+              targetCombatantId={diceModalState.targetCombatantId}
+              title={diceModalState.title}
+              onClose={() => setDiceModalState(prev => ({ ...prev, isOpen: false }))}
+              onApplyInitiative={handleApplyRollToInitiative}
+              onThrowFullscreen={(diceType, mod, count = 1) => {
+                const targetId = diceModalState.targetCombatantId;
+                const modalTitle = diceModalState.title;
+                setDiceModalState(prev => ({ ...prev, isOpen: false }));
+                handleThrow3DDice({
+                  dice: [{ type: diceType, count: count }],
+                  modifier: mod,
+                  targetCombatantId: targetId,
+                  title: modalTitle ? `${modalTitle} (${count > 1 ? `${count}` : ''}d${diceType})` : `Tirada de ${count > 1 ? `${count}` : ''}d${diceType}`
+                });
+              }}
+            />
+          )}
+
+          {/* Modal Agregar Participante */}
+          {isAddModalOpen && (
+            <AddCombatantModal
+              onClose={() => setIsAddModalOpen(false)}
+              onAdd={handleAddCombatant}
+            />
+          )}
+
+          {/* Capa de Dados 3D en Pantalla Completa (Física y Banner) */}
+          <Fullscreen3DDiceOverlay
+            currentRollRequest={fullscreenRoll}
+            onApplyInitiative={handleApplyRollToInitiative}
+            onClearRoll={() => setFullscreenRoll(null)}
+            onReThrow={() => {
+              if (fullscreenRoll) {
+                setFullscreenRoll({ ...fullscreenRoll, _ts: Date.now() });
+              }
+            }}
+          />
+
+          {/* Barra Flotante Rápida de Dados (Estilo Nivel20 / Dice-Box) */}
+          <QuickDiceBar onThrowDice={handleThrow3DDice} />
+
+          {/* Toast */}
+          {toast && (
+            <div class="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-slate-100 shadow-2xl animate-bounce">
+              <span class={`w-2 h-2 rounded-full ${toast.type === 'success' ? 'bg-emerald-400' : toast.type === 'warning' ? 'bg-amber-400' : 'bg-blue-400'}`}></span>
+              <p class="text-sm font-medium">{toast.message}</p>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Modal Lanzador de Dados
+    function RealisticDiceRollerModal({ initialDiceType, initialModifier, targetCombatantId, title, onClose, onApplyInitiative, onThrowFullscreen }) {
+      const [diceType, setDiceType] = useState(initialDiceType || 20);
+      const [diceCount, setDiceCount] = useState(1);
+      const [modifier, setModifier] = useState(initialModifier || 0);
+      const [isRolling, setIsRolling] = useState(false);
+      const [rawRoll, setRawRoll] = useState(null);
+      const [displayNumber, setDisplayNumber] = useState(20);
+      const [hasSettled, setHasSettled] = useState(false);
+      const [rollHistory, setRollHistory] = useState([]);
+
+      const rollTimeoutRef = useRef(null);
+      const spinIntervalRef = useRef(null);
+
+      const particles = useMemo(() => {
+        return Array.from({ length: 12 }).map((_, i) => {
+          const angle = (i / 12) * Math.PI * 2;
+          const dist = 75 + Math.random() * 45;
+          return {
+            id: i,
+            dx: `${Math.cos(angle) * dist}px`,
+            dy: `${Math.sin(angle) * dist}px`,
+            size: 4 + Math.random() * 5
+          };
+        });
+      }, [rawRoll, hasSettled]);
+
+      const executeRoll = useCallback((dType = diceType, mod = modifier) => {
+        if (isRolling) return;
+        setIsRolling(true);
+        setHasSettled(false);
+        setRawRoll(null);
+
+        spinIntervalRef.current = setInterval(() => {
+          setDisplayNumber(Math.floor(Math.random() * dType) + 1);
+        }, 50);
+
+        rollTimeoutRef.current = setTimeout(() => {
+          clearInterval(spinIntervalRef.current);
+          const finalRaw = Math.floor(Math.random() * dType) + 1;
+          const total = finalRaw + mod;
+          setRawRoll(finalRaw);
+          setDisplayNumber(finalRaw);
+          setIsRolling(false);
+          setHasSettled(true);
+
+          setRollHistory(prev => [
+            { id: Date.now(), dice: `d${dType}`, raw: finalRaw, mod, total },
+            ...prev.slice(0, 4)
+          ]);
+        }, 1200);
+      }, [diceType, modifier, isRolling]);
+
+      useEffect(() => {
+        executeRoll(initialDiceType, initialModifier);
+        return () => {
+          clearTimeout(rollTimeoutRef.current);
+          clearInterval(spinIntervalRef.current);
+        };
+      }, []);
+
+      const isCriticalHit = diceType === 20 && rawRoll === 20;
+      const isCriticalMiss = diceType === 20 && rawRoll === 1;
+      const totalCalculated = rawRoll !== null ? rawRoll + modifier : null;
+
+      return (
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in">
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-lg shadow-2xl p-6 relative overflow-hidden">
+            
+            <div class="flex items-center justify-between pb-4 border-b border-slate-800 mb-5">
+              <div class="flex items-center gap-2.5">
+                <span class="p-2 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-400 text-lg">🎲</span>
+                <div>
+                  <h3 class="text-base font-bold text-white tracking-wide">{title}</h3>
+                  <p class="text-xs text-slate-400">Simulación física y geometría polihédrica 3D</p>
+                </div>
+              </div>
+              <button onClick={onClose} class="text-slate-400 hover:text-slate-200 p-1.5 rounded-xl hover:bg-slate-800 transition">✕</button>
+            </div>
+
+            <div class="mb-4">
+              <label class="block text-xs font-semibold text-slate-400 mb-2 uppercase tracking-wider">Geometría Polihédrica</label>
+              <div class="grid grid-cols-7 gap-1.5">
+                {DICE_CONFIG.map(d => (
+                  <button
+                    key={d.id}
+                    onClick={() => { setDiceType(d.id); executeRoll(d.id, modifier); }}
+                    disabled={isRolling}
+                    class={`h-12 rounded-xl text-xs font-mono font-bold flex flex-col items-center justify-center border transition-all ${
+                      diceType === d.id
+                        ? 'bg-indigo-600 border-indigo-400 text-white shadow-lg shadow-indigo-950/80 scale-105'
+                        : 'bg-slate-950 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                    }`}
+                  >
+                    <span class="text-base leading-none">{d.icon}</span>
+                    <span class="text-[10px] mt-0.5">{d.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Selector Dinámico de Cantidad de Dados */}
+            <div class="mb-4 bg-slate-950/70 p-2.5 rounded-2xl border border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-300">Cantidad de Dados:</span>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setDiceCount(prev => Math.max(1, prev - 1))}
+                  disabled={diceCount <= 1 || isRolling}
+                  class="w-7 h-7 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs font-bold rounded-lg flex items-center justify-center transition active:scale-95"
+                >
+                  -
+                </button>
+                <input
+                  type="number"
+                  min="1"
+                  max="99"
+                  value={diceCount}
+                  disabled={isRolling}
+                  onChange={e => {
+                    const v = parseInt(e.target.value, 10);
+                    setDiceCount(isNaN(v) ? 1 : Math.max(1, Math.min(99, v)));
+                  }}
+                  class="w-12 h-7 text-center font-mono font-bold bg-slate-900 border border-slate-700 rounded-lg text-amber-300 text-xs shadow-inner focus:outline-none focus:ring-1 focus:ring-amber-400"
+                />
+                <button
+                  type="button"
+                  onClick={() => setDiceCount(prev => Math.min(99, prev + 1))}
+                  disabled={isRolling}
+                  class="w-7 h-7 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-lg flex items-center justify-center transition active:scale-95"
+                >
+                  +
+                </button>
+                <span class="font-mono text-xs text-indigo-300 font-bold ml-1 bg-indigo-950/80 px-2 py-0.5 rounded border border-indigo-700/50">
+                  {diceCount}d{diceType}
+                </span>
+              </div>
+            </div>
+
+            <div class="my-5 flex flex-col items-center justify-center min-h-[220px] relative">
+              {hasSettled && (
+                <div class={`absolute w-36 h-36 rounded-full border-2 animate-shockwave pointer-events-none ${
+                  isCriticalHit ? 'border-amber-400 shadow-glow-amber' : isCriticalMiss ? 'border-rose-500 shadow-glow-rose' : 'border-indigo-400 shadow-glow-indigo'
+                }`} />
+              )}
+
+              {hasSettled && (
+                <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                  {particles.map(p => (
+                    <span
+                      key={p.id}
+                      class={`absolute rounded-full animate-spark ${
+                        isCriticalHit ? 'bg-amber-300 shadow-glow-amber' : isCriticalMiss ? 'bg-rose-400 shadow-glow-rose' : 'bg-indigo-300'
+                      }`}
+                      style={{ width: `${p.size}px`, height: `${p.size}px`, '--dx': p.dx, '--dy': p.dy }}
+                    />
+                  ))}
+                </div>
+              )}
+
+              <div class="relative w-40 h-40 flex items-center justify-center select-none">
+                <div class={`w-36 h-36 flex items-center justify-center transition-all ${isRolling ? 'animate-realistic-tumble' : ''}`}>
+                  <PolyhedralDiceMesh diceType={diceType} value={displayNumber} isRolling={isRolling} isCritHit={isCriticalHit} isCritMiss={isCriticalMiss} />
+                </div>
+              </div>
+
+              <div class="mt-3 text-center min-h-[50px]">
+                {isRolling ? (
+                  <p class="text-xs text-indigo-400 font-mono tracking-wide animate-pulse">
+                    Rodando {DICE_CONFIG.find(d => d.id === diceType)?.shape} ({diceType} caras)...
+                  </p>
+                ) : (
+                  <div>
+                    {isCriticalHit && (
+                      <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-500/20 via-emerald-500/30 to-amber-500/20 border border-amber-400 text-amber-300 font-black text-xs uppercase tracking-widest mb-1 shadow-glow-amber animate-bounce">
+                        <span>✨</span> ¡CRÍTICO! (Natural 20) <span>✨</span>
+                      </div>
+                    )}
+                    {isCriticalMiss && (
+                      <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-gradient-to-r from-rose-950 via-rose-900 to-rose-950 border border-rose-500 text-rose-300 font-black text-xs uppercase tracking-widest mb-1 shadow-glow-rose animate-pulse">
+                        <span>💀</span> ¡PIFIA! (Natural 1) <span>💀</span>
+                      </div>
+                    )}
+
+                    {rawRoll !== null && (
+                      <div class="flex items-center justify-center gap-2 text-sm mt-1">
+                        <span class="text-slate-400">Tirada base: <strong class="font-mono text-slate-100">{rawRoll}</strong></span>
+                        <span class="text-slate-500">{modifier >= 0 ? '+' : '-'}</span>
+                        <span class="text-slate-400">Modif: <strong class="font-mono text-slate-100">{Math.abs(modifier)}</strong></span>
+                        <span class="text-slate-500">=</span>
+                        <span class="text-xl font-black font-mono text-emerald-400 px-2.5 py-0.5 rounded-lg bg-emerald-950/70 border border-emerald-500/40">
+                          {totalCalculated}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div class="bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800 flex items-center justify-between mb-4">
+              <span class="text-xs font-semibold text-slate-300">Modificador de Tirada:</span>
+              <div class="flex items-center gap-1.5">
+                {[-5, -2, -1, 0, 1, 2, 3, 5].map(val => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setModifier(val)}
+                    class={`px-2 py-1 text-xs font-mono rounded-lg border transition ${
+                      modifier === val ? 'bg-indigo-600 border-indigo-400 text-white font-bold' : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {val >= 0 ? `+${val}` : val}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {rollHistory.length > 0 && (
+              <div class="pt-2 border-t border-slate-800/80 mb-4">
+                <span class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Historial reciente:</span>
+                <div class="flex flex-wrap gap-1.5">
+                  {rollHistory.map(h => (
+                    <span key={h.id} class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-400">
+                      {h.dice} ({h.raw}) {h.mod >= 0 ? `+${h.mod}` : h.mod} = <strong class="text-slate-200">{h.total}</strong>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div class="flex items-center justify-between gap-3 pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => executeRoll(diceType, modifier)}
+                disabled={isRolling}
+                class="flex-1 h-11 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 disabled:opacity-50 text-white font-bold text-sm rounded-xl shadow-lg transition flex items-center justify-center gap-2"
+              >
+                <span>🎲 Volver a Rodar</span>
+              </button>
+
+              {onThrowFullscreen && (
+                <button
+                  type="button"
+                  onClick={() => onThrowFullscreen(diceType, modifier, diceCount)}
+                  class="h-11 px-3.5 bg-indigo-900/80 hover:bg-indigo-800 text-indigo-200 border border-indigo-700/60 font-bold text-xs rounded-xl shadow transition flex items-center gap-1.5 active:scale-95"
+                  title="Lanzar con animación 3D de pantalla completa y colisiones físicas"
+                >
+                  <span>🚀 3D Completa {diceCount > 1 ? `(${diceCount}d${diceType})` : ''}</span>
+                </button>
+              )}
+
+              {targetCombatantId && totalCalculated !== null && (
+                <button
+                  type="button"
+                  onClick={() => onApplyInitiative(targetCombatantId, totalCalculated)}
+                  class="h-11 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm rounded-xl shadow-lg transition flex items-center gap-1.5"
+                >
+                  <span>✓ Aplicar a Iniciativa</span>
+                </button>
+              )}
+
+              <button type="button" onClick={onClose} class="h-11 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium rounded-xl transition">
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // Modal Agregar Participante
+    function AddCombatantModal({ onClose, onAdd }) {
+      const [name, setName] = useState('');
+      const [type, setType] = useState('MONSTER');
+      const [initiative, setInitiative] = useState(10);
+      const [armorClass, setArmorClass] = useState(12);
+      const [maxHp, setMaxHp] = useState(20);
+      const [notes, setNotes] = useState('');
+
+      const nameInputRef = useRef(null);
+
+      useEffect(() => {
+        if (nameInputRef.current) nameInputRef.current.focus();
+      }, []);
+
+      const rollDice = () => {
+        setInitiative(Math.floor(Math.random() * 20) + 1);
+      };
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if (!name.trim()) return;
+        onAdd({
+          name: name.trim(),
+          type,
+          initiative: Number(initiative),
+          armorClass: Number(armorClass),
+          maxHp: Number(maxHp),
+          notes: notes.trim()
+        });
+      };
+
+      return (
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl p-6 relative">
+            <div class="flex items-center justify-between pb-4 border-b border-slate-800 mb-5">
+              <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                <span>⚔️</span> Agregar Participante
+              </h3>
+              <button onClick={onClose} class="text-slate-400 hover:text-slate-200 p-1 rounded-lg">✕</button>
+            </div>
+
+            <form onSubmit={handleSubmit} class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Nombre o Alias *</label>
+                <input
+                  ref={nameInputRef}
+                  type="text"
+                  required
+                  placeholder="ej. Trasgo Arquero #1, Valeros..."
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  class="w-full h-10 px-3 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
+                />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Tipo de Participante</label>
+                <div class="grid grid-cols-3 gap-2">
+                  {[
+                    { id: 'PLAYER', label: 'Jugador' },
+                    { id: 'NPC', label: 'PNJ' },
+                    { id: 'MONSTER', label: 'Monstruo' },
+                  ].map(item => (
+                    <button
+                      type="button"
+                      key={item.id}
+                      onClick={() => setType(item.id)}
+                      class={`h-9 text-xs font-medium rounded-xl border transition-all ${
+                        type === item.id ? 'bg-slate-800 border-emerald-500 text-white font-bold' : 'bg-slate-950 border-slate-800 text-slate-400'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-3">
+                <div>
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="text-xs font-semibold text-slate-300">Iniciativa</label>
+                    <button type="button" onClick={rollDice} class="text-[10px] text-emerald-400 hover:underline">🎲 d20</button>
+                  </div>
+                  <input
+                    type="number"
+                    value={initiative}
+                    onChange={e => setInitiative(e.target.value)}
+                    class="w-full h-10 px-3 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 font-mono text-center focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-300 mb-1">Clase Armadura / CA</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={armorClass}
+                    onChange={e => setArmorClass(e.target.value)}
+                    class="w-full h-10 px-3 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 font-mono text-center focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-300 mb-1">Vida Máxima / HP</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={maxHp}
+                    onChange={e => setMaxHp(e.target.value)}
+                    class="w-full h-10 px-3 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 font-mono text-center focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Notas tácticas / Rasgos</label>
+                <textarea
+                  rows="2"
+                  placeholder="ej. Resistencia al fuego, conjuros preparados..."
+                  value={notes}
+                  onChange={e => setNotes(e.target.value)}
+                  class="w-full p-2.5 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-xs resize-none"
+                ></textarea>
+              </div>
+
+              <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+                <button type="button" onClick={onClose} class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm rounded-xl">Cancelar</button>
+                <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm rounded-xl shadow-lg">Confirmar y Agregar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>

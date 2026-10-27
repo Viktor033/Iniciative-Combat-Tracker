@@ -1,0 +1,110 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "EncounterState",
+  "description": "Schema representing the complete state of a TTRPG combat encounter for persistence and client synchronization.",
+  "type": "object",
+  "required": [
+    "encounterId",
+    "name",
+    "status",
+    "currentRound",
+    "activeTurnIndex",
+    "combatants"
+  ],
+  "properties": {
+    "encounterId": {
+      "type": "string",
+      "description": "Unique identifier for the encounter (UUID or stringified ID)."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 150,
+      "description": "Encounter title or description."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["PREPARATION", "ACTIVE", "COMPLETED"],
+      "default": "PREPARATION"
+    },
+    "currentRound": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 1,
+      "description": "1-based index of the current combat round."
+    },
+    "activeTurnIndex": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0,
+      "description": "0-based index pointing to the combatant whose turn is currently active in the sorted combatants array."
+    },
+    "combatants": {
+      "type": "array",
+      "description": "List of combatants ordered by initiative descending.",
+      "items": {
+        "$ref": "#/definitions/Combatant"
+      }
+    }
+  },
+  "definitions": {
+    "Combatant": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "type",
+        "initiative",
+        "armorClass",
+        "maxHp",
+        "currentHp",
+        "conditions",
+        "notes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the combatant."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "type": {
+          "type": "string",
+          "enum": ["PLAYER", "NPC", "MONSTER"]
+        },
+        "initiative": {
+          "type": "integer",
+          "description": "Total rolled initiative value."
+        },
+        "armorClass": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 10
+        },
+        "maxHp": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "currentHp": {
+          "type": "integer",
+          "description": "Current hit points (can drop to negative or zero depending on system)."
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true,
+          "description": "Active status effects or conditions (e.g., Poisoned, Stunned)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "GM notes, abilities, spell slots, or tactical reminders."
+        }
+      }
+    }
+  }
+}
