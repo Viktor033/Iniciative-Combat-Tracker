@@ -187,21 +187,14 @@ export const Fullscreen3DDiceOverlay: React.FC<Fullscreen3DDiceOverlayProps> = (
     }
   };
 
-  if (!currentRollRequest && !rollResult) {
-    return (
-      <canvas
-        ref={canvasRef}
-        className="fixed inset-0 pointer-events-none z-50 w-full h-full"
-      />
-    );
-  }
-
   return (
     <>
       {/* 3D WebGL Canvas Layer */}
       <canvas
         ref={canvasRef}
-        className="fixed inset-0 pointer-events-none z-50 w-full h-full"
+        id="dice-physics-canvas"
+        className="fixed inset-0 pointer-events-none z-40 w-full h-full"
+        style={{ display: currentRollRequest ? 'block' : 'none' }}
       />
 
       {/* Slick Floating Result Banner */}

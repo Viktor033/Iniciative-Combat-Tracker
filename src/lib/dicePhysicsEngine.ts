@@ -222,6 +222,7 @@ export class Dice3DPhysicsEngine {
       antialias: true,
       powerPreference: 'high-performance'
     });
+    this.renderer.setClearColor(0x000000, 0);
     this.renderer.setSize(this.canvas.clientWidth, this.canvas.clientHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
@@ -670,6 +671,7 @@ export class Dice3DPhysicsEngine {
     this.dice = [];
 
     if (this.renderer && this.scene && this.camera) {
+      this.renderer.setClearColor(0x000000, 0);
       this.renderer.clear();
     }
   }
