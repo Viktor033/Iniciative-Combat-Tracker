@@ -2275,6 +2275,13 @@
         role: 'Guest DM',
         name: 'Guest DM',
         avatar: '🛡️'
+      },
+      {
+        email: 'jugador@ttrpg.com',
+        password: 'player123',
+        role: 'Jugador',
+        name: 'Sir Jonathan (Jugador)',
+        avatar: '⚔️'
       }
     ];
 
@@ -2512,27 +2519,38 @@
                 <p class="text-[11px] font-mono tracking-wider text-slate-400 uppercase text-center mb-2">
                   Usuarios de Prueba Rápidos:
                 </p>
-                <div class="grid grid-cols-2 gap-2">
+                <div class="grid grid-cols-3 gap-2">
                   <button
                     id="btn-fill-user-1"
                     type="button"
                     onClick={() => handleFillUser(0)}
-                    class="px-2.5 py-2 rounded-lg bg-slate-950/70 hover:bg-amber-950/50 border border-slate-800 hover:border-amber-500/50 text-slate-300 hover:text-amber-200 text-xs transition flex flex-col items-center gap-0.5 cursor-pointer"
-                    title="Cargar credenciales de Master DM"
+                    class="px-2 py-2 rounded-lg bg-slate-950/70 hover:bg-amber-950/50 border border-slate-800 hover:border-amber-500/50 text-slate-300 hover:text-amber-200 text-xs transition flex flex-col items-center gap-0.5 cursor-pointer text-center"
+                    title="Cargar credenciales de Master DM (admin123)"
                   >
-                    <span class="font-bold text-amber-300">👑 Master DM</span>
-                    <span class="text-[10px] text-slate-400 font-mono">dm.master@ttrpg.com</span>
+                    <span class="font-bold text-amber-300 whitespace-nowrap">👑 Master DM</span>
+                    <span class="text-[9.5px] text-slate-400 font-mono truncate max-w-full">dm.master@ttrpg.com</span>
                   </button>
 
                   <button
                     id="btn-fill-user-2"
                     type="button"
                     onClick={() => handleFillUser(1)}
-                    class="px-2.5 py-2 rounded-lg bg-slate-950/70 hover:bg-amber-950/50 border border-slate-800 hover:border-amber-500/50 text-slate-300 hover:text-amber-200 text-xs transition flex flex-col items-center gap-0.5 cursor-pointer"
-                    title="Cargar credenciales de Guest DM"
+                    class="px-2 py-2 rounded-lg bg-slate-950/70 hover:bg-amber-950/50 border border-slate-800 hover:border-amber-500/50 text-slate-300 hover:text-amber-200 text-xs transition flex flex-col items-center gap-0.5 cursor-pointer text-center"
+                    title="Cargar credenciales de Guest DM (guest123)"
                   >
-                    <span class="font-bold text-amber-300">🛡️ Guest DM</span>
-                    <span class="text-[10px] text-slate-400 font-mono">dm.guest@ttrpg.com</span>
+                    <span class="font-bold text-amber-300 whitespace-nowrap">🛡️ Guest DM</span>
+                    <span class="text-[9.5px] text-slate-400 font-mono truncate max-w-full">dm.guest@ttrpg.com</span>
+                  </button>
+
+                  <button
+                    id="btn-fill-user-3"
+                    type="button"
+                    onClick={() => handleFillUser(2)}
+                    class="px-2 py-2 rounded-lg bg-slate-950/70 hover:bg-emerald-950/50 border border-slate-800 hover:border-emerald-500/50 text-slate-300 hover:text-emerald-200 text-xs transition flex flex-col items-center gap-0.5 cursor-pointer text-center"
+                    title="Cargar credenciales de Jugador Aventurero (player123)"
+                  >
+                    <span class="font-bold text-emerald-300 whitespace-nowrap">⚔️ Jugador</span>
+                    <span class="text-[9.5px] text-slate-400 font-mono truncate max-w-full">jugador@ttrpg.com</span>
                   </button>
                 </div>
               </div>
@@ -2705,7 +2723,8 @@
           name: cleanEmail.includes('@') ? cleanEmail.split('@')[0] : cleanEmail,
           avatar: '👑'
         };
-        onSelectRole('DM', user.name);
+        const roleType = (user.role && (user.role.toLowerCase().includes('jugador') || user.role === 'PLAYER')) ? 'PLAYER' : 'DM';
+        onSelectRole(roleType, user.name);
       };
 
       return (
@@ -3091,7 +3110,7 @@
                         class="w-full h-9 px-3 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
                       />
                     </div>
-                    <div class="grid grid-cols-2 gap-2 pt-1">
+                    <div class="grid grid-cols-3 gap-2 pt-1">
                       <button
                         type="button"
                         onClick={() => { setCredEmail('dm.master@ttrpg.com'); setCredPassword('admin123'); }}
@@ -3105,6 +3124,13 @@
                         class="p-1.5 bg-slate-950 border border-slate-800 hover:border-amber-500/50 rounded-lg text-[10px] text-amber-300 font-mono text-center cursor-pointer"
                       >
                         🛡️ Guest DM
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setCredEmail('jugador@ttrpg.com'); setCredPassword('player123'); }}
+                        class="p-1.5 bg-slate-950 border border-slate-800 hover:border-emerald-500/50 rounded-lg text-[10px] text-emerald-300 font-mono text-center cursor-pointer"
+                      >
+                        ⚔️ Jugador
                       </button>
                     </div>
                     <button
