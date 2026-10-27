@@ -58,7 +58,7 @@ export const EncounterHeader: React.FC<EncounterHeaderProps> = ({
                   </span>
                 </h1>
 
-                {/* Botones de Autenticación y Animación */}
+                {/* Botón de Autenticación */}
                 <div className="flex items-center gap-2">
                   <button
                     id="btn-header-auth"
@@ -67,15 +67,6 @@ export const EncounterHeader: React.FC<EncounterHeaderProps> = ({
                     title={currentUser ? "Cerrar sesión actual" : "Iniciar sesión en la aplicación"}
                   >
                     <span>{currentUser ? "🚪 Cerrar Sesión" : "🔑 Iniciar Sesión"}</span>
-                  </button>
-
-                  <button
-                    id="btn-header-monster-intro"
-                    onClick={onTriggerMonsterIntro}
-                    className="border border-amber-500/40 hover:bg-amber-500/20 text-amber-300 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all flex items-center gap-1.5 active:scale-95 shadow-sm cursor-pointer"
-                    title="Ver animación épica del monstruo y pantalla de bienvenida"
-                  >
-                    <span>🐉 Animación de Login</span>
                   </button>
                 </div>
               </div>

@@ -2565,16 +2565,7 @@
                 >
                   <span>🎲 Entrar como Jugador</span>
                 </button>
-                {onSwitchToMonsterIntro && (
-                  <button
-                    id="btn-switch-monster-intro"
-                    type="button"
-                    onClick={() => leave(onSwitchToMonsterIntro, false)}
-                    class="hover:text-amber-300 transition flex items-center gap-1 cursor-pointer text-amber-400/90 font-medium"
-                  >
-                    <span>🐉 Ver Monstruo Épico</span>
-                  </button>
-                )}
+
                 <button
                   id="btn-overlay-skip"
                   type="button"
@@ -3610,7 +3601,7 @@
                         </span>
                       </h1>
 
-                      {/* Botones de Acción de Autenticación y Animación */}
+                      {/* Botón de Autenticación */}
                       <div class="flex items-center gap-2">
                         <button
                           id="btn-header-auth"
@@ -3619,15 +3610,6 @@
                           title={currentUser ? "Cerrar sesión actual" : "Iniciar sesión en la aplicación"}
                         >
                           <span>{currentUser ? "🚪 Cerrar Sesión" : "🔑 Iniciar Sesión"}</span>
-                        </button>
-
-                        <button
-                          id="btn-header-monster-intro"
-                          onClick={handleTriggerMonsterIntro}
-                          class="border border-amber-500/40 hover:bg-amber-500/20 text-amber-300 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all flex items-center gap-1.5 active:scale-95 shadow-sm"
-                          title="Ver animación épica del monstruo y pantalla de bienvenida"
-                        >
-                          <span>🐉 Animación de Login</span>
                         </button>
                       </div>
                     </div>
