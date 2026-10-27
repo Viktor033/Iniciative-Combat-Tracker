@@ -2375,7 +2375,10 @@
           style={{
             display: leaving ? 'none' : 'flex',
             minHeight: '100vh',
-            background: 'radial-gradient(circle at center, #0e4447 0%, #082a2c 45%, #041718 85%, #020b0c 100%)'
+            backgroundImage: "linear-gradient(to bottom, rgba(2, 6, 23, 0.72), rgba(4, 23, 24, 0.82), rgba(2, 6, 23, 0.92)), url('./assets/epic-battle01.jpg')",
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            backgroundRepeat: 'no-repeat'
           }}
         >
           {/* Resplandor ambiental y partículas arcanas de fondo */}
@@ -2708,8 +2711,14 @@
       return (
         <div 
           id="login-monster-modal"
-          class="fixed inset-0 z-50 overflow-y-auto bg-slate-950/95 backdrop-blur-2xl flex flex-col items-center justify-center p-4 sm:p-6 select-none animate-intro-in"
-          style={{ minHeight: '100vh' }}
+          class="fixed inset-0 z-50 overflow-y-auto flex flex-col items-center justify-center p-4 sm:p-6 select-none animate-intro-in"
+          style={{
+            minHeight: '100vh',
+            backgroundImage: "linear-gradient(to bottom, rgba(2, 6, 23, 0.75), rgba(4, 23, 24, 0.82), rgba(2, 6, 23, 0.92)), url('./assets/epic-battle01.jpg')",
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+            backgroundRepeat: 'no-repeat'
+          }}
         >
           {/* Fondo Ambiental con Partículas y Resplandor */}
           <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
@@ -3520,7 +3529,7 @@
           globalAudioSynth.resume();
           globalAudioSynth.playMonsterRoar();
         } catch (e) {}
-        setViewState('login');
+        setViewState('monster-intro');
       };
 
       const filteredCombatants = useMemo(() => {
@@ -3533,24 +3542,24 @@
 
       return (
         <div class="min-h-screen bg-slate-950 text-slate-100 flex flex-col relative">
-          {/* Pantalla Épica de Login: El Monstruo y Selección de Roles */}
+          {/* Formulario de Login Clásico con Fondo Épico de Batalla */}
           {viewState === 'login' && (
-            <LoginMonsterIntroView
+            <BattleLoadingOverlay
+              onLoginSuccess={handleLoginSuccess}
               onSelectRole={handleSelectRole}
-              onSwitchToLoginForm={() => setViewState('credentials')}
+              onSwitchToMonsterIntro={() => setViewState('monster-intro')}
               onSkip={() => setViewState('tracker')}
-              currentUser={currentUser}
               audioSynth={globalAudioSynth}
             />
           )}
 
-          {/* Formulario Tradicional de Credenciales DM */}
-          {viewState === 'credentials' && (
-            <BattleLoadingOverlay
-              onLoginSuccess={handleLoginSuccess}
+          {/* Pantalla Épica del Monstruo */}
+          {viewState === 'monster-intro' && (
+            <LoginMonsterIntroView
               onSelectRole={handleSelectRole}
-              onSwitchToMonsterIntro={() => setViewState('login')}
+              onSwitchToLoginForm={() => setViewState('login')}
               onSkip={() => setViewState('tracker')}
+              currentUser={currentUser}
               audioSynth={globalAudioSynth}
             />
           )}

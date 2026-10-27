@@ -51,7 +51,11 @@ export const LoginMonsterIntroView: React.FC<LoginMonsterIntroViewProps> = ({
       style={{
         minHeight: '100vh',
         display: isExiting ? 'none' : 'flex',
-        visibility: isExiting ? 'hidden' : 'visible'
+        visibility: isExiting ? 'hidden' : 'visible',
+        backgroundImage: "linear-gradient(to bottom, rgba(2, 6, 23, 0.75), rgba(4, 23, 24, 0.82), rgba(2, 6, 23, 0.92)), url('./assets/epic-battle01.jpg')",
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat'
       }}
     >
       {/* Fondo Ambiental con Partículas y Resplandor */}
