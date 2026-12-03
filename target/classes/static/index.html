@@ -2525,9 +2525,9 @@
                     type="button"
                     onClick={() => handleFillUser(0)}
                     class="px-2 py-2 rounded-lg bg-slate-950/70 hover:bg-amber-950/50 border border-slate-800 hover:border-amber-500/50 text-slate-300 hover:text-amber-200 text-xs transition flex flex-col items-center gap-0.5 cursor-pointer text-center"
-                    title="Cargar credenciales de Master DM (admin123)"
+                    title="Cargar credenciales de Cuenta de prueba 1 (admin123)"
                   >
-                    <span class="font-bold text-amber-300 whitespace-nowrap">👑 Master DM</span>
+                    <span class="font-bold text-amber-300 text-[10.5px] leading-tight">👑 Cuenta de prueba 1</span>
                     <span class="text-[9.5px] text-slate-400 font-mono truncate max-w-full">dm.master@ttrpg.com</span>
                   </button>
 
@@ -2536,9 +2536,9 @@
                     type="button"
                     onClick={() => handleFillUser(1)}
                     class="px-2 py-2 rounded-lg bg-slate-950/70 hover:bg-amber-950/50 border border-slate-800 hover:border-amber-500/50 text-slate-300 hover:text-amber-200 text-xs transition flex flex-col items-center gap-0.5 cursor-pointer text-center"
-                    title="Cargar credenciales de Guest DM (guest123)"
+                    title="Cargar credenciales de Cuenta de prueba 2 (guest123)"
                   >
-                    <span class="font-bold text-amber-300 whitespace-nowrap">🛡️ Guest DM</span>
+                    <span class="font-bold text-amber-300 text-[10.5px] leading-tight">🛡️ Cuenta de prueba 2</span>
                     <span class="text-[9.5px] text-slate-400 font-mono truncate max-w-full">dm.guest@ttrpg.com</span>
                   </button>
 
@@ -2547,9 +2547,9 @@
                     type="button"
                     onClick={() => handleFillUser(2)}
                     class="px-2 py-2 rounded-lg bg-slate-950/70 hover:bg-emerald-950/50 border border-slate-800 hover:border-emerald-500/50 text-slate-300 hover:text-emerald-200 text-xs transition flex flex-col items-center gap-0.5 cursor-pointer text-center"
-                    title="Cargar credenciales de Jugador Aventurero (player123)"
+                    title="Cargar credenciales de Cuenta de prueba 3 (player123)"
                   >
-                    <span class="font-bold text-emerald-300 whitespace-nowrap">⚔️ Jugador</span>
+                    <span class="font-bold text-emerald-300 text-[10.5px] leading-tight">⚔️ Cuenta de prueba 3</span>
                     <span class="text-[9.5px] text-slate-400 font-mono truncate max-w-full">jugador@ttrpg.com</span>
                   </button>
                 </div>
@@ -3105,23 +3105,26 @@
                       <button
                         type="button"
                         onClick={() => { setCredEmail('dm.master@ttrpg.com'); setCredPassword('admin123'); }}
-                        class="p-1.5 bg-slate-950 border border-slate-800 hover:border-amber-500/50 rounded-lg text-[10px] text-amber-300 font-mono text-center cursor-pointer"
+                        class="p-1.5 bg-slate-950 border border-slate-800 hover:border-amber-500/50 rounded-lg text-[10px] text-amber-300 font-mono text-center cursor-pointer truncate"
+                        title="dm.master@ttrpg.com"
                       >
-                        👑 Master DM
+                        👑 Cuenta 1
                       </button>
                       <button
                         type="button"
                         onClick={() => { setCredEmail('dm.guest@ttrpg.com'); setCredPassword('guest123'); }}
-                        class="p-1.5 bg-slate-950 border border-slate-800 hover:border-amber-500/50 rounded-lg text-[10px] text-amber-300 font-mono text-center cursor-pointer"
+                        class="p-1.5 bg-slate-950 border border-slate-800 hover:border-amber-500/50 rounded-lg text-[10px] text-amber-300 font-mono text-center cursor-pointer truncate"
+                        title="dm.guest@ttrpg.com"
                       >
-                        🛡️ Guest DM
+                        🛡️ Cuenta 2
                       </button>
                       <button
                         type="button"
                         onClick={() => { setCredEmail('jugador@ttrpg.com'); setCredPassword('player123'); }}
-                        class="p-1.5 bg-slate-950 border border-slate-800 hover:border-emerald-500/50 rounded-lg text-[10px] text-emerald-300 font-mono text-center cursor-pointer"
+                        class="p-1.5 bg-slate-950 border border-slate-800 hover:border-emerald-500/50 rounded-lg text-[10px] text-emerald-300 font-mono text-center cursor-pointer truncate"
+                        title="jugador@ttrpg.com"
                       >
-                        ⚔️ Jugador
+                        ⚔️ Cuenta 3
                       </button>
                     </div>
                     <button

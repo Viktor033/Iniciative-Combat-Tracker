@@ -1,0 +1,21 @@
+# Netlify local state & build output
+.netlify/
+dist/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# Maven / Java build output
+target/
+
+# Node dependencies & logs
+node_modules/
+npm-debug.log*
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.idea/
+*.iml

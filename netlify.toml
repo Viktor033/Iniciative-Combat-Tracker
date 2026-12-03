@@ -1,0 +1,38 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  command = "node scripts/build-static.mjs"
+  publish = "dist"
+
+[dev]
+  publish = "dist"
+  port = 8888
+
+# Si en el futuro despliegas el backend Spring Boot en un servicio externo
+# (por ejemplo Railway, Render o Fly.io), descomenta este proxy:
+# [[redirects]]
+#   from = "/api/*"
+#   to = "https://TU-BACKEND-SPRINGBOOT.ejemplo.com/api/:splat"
+#   status = 200
+#   force = true
+
+# Fallback SPA para rutas limpias
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Cabeceras de seguridad
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+# Caché para imágenes y recursos estáticos
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800, stale-while-revalidate=86400"
